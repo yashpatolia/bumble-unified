@@ -1,4 +1,5 @@
 import logging
+from lib.avatar import mc_avatar_url
 from lib.dupe_notice import note_command
 from constants import DUNGEON_CLASS_DISPLAY, DUNGEON_CLASS_LETTERS, DUNGEON_CLASSES, DUNGEON_FLOOR_XP
 from lib import condense
@@ -94,7 +95,7 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
         for state_obj in client.guilds_state.values():
             if state_obj.bot:
                 state_obj.bot.chat(f"{chat_prefix} {name}: {mc_response}")
-        webhook.send(discord_response, username=name, avatar_url=f"https://mc-heads.net/avatar/{raw_username}")
+        webhook.send(discord_response, username=name, avatar_url=mc_avatar_url(raw_username))
     except Exception as e:
         logging.exception(e)
 

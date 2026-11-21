@@ -10,6 +10,7 @@ from javascript import On
 from config import GuildConfig
 from db import manager
 from lib import relay_to_other_guilds
+from lib.avatar import mc_avatar_url
 from lib.mentions import allowed_mentions_for, resolve_mentions
 from lib.offload import offload
 from utils.command_handler import bridge_commands
@@ -71,13 +72,13 @@ class GuildBridge(commands.Cog):
                 webhook.send(
                     discord_text,
                     username=f"[{config.short_name}] {sender}",
-                    avatar_url=f"https://mc-heads.net/avatar/{sender}",
+                    avatar_url=mc_avatar_url(sender),
                     allowed_mentions=allowed_mentions_for(ping_ids),
                 )
                 self.client.message_logs.send(
                     f"{sender} | {msg_text}",
                     username=sender,
-                    avatar_url=f"https://mc-heads.net/avatar/{sender}",
+                    avatar_url=mc_avatar_url(sender),
                     allowed_mentions=allowed_mentions_for([]),
                 )
 
