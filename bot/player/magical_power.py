@@ -42,6 +42,8 @@ class MagicalPower:
 
         data = nbt.NBTFile(fileobj=io.BytesIO(base64.b64decode(raw)))
         for talisman in data["i"]:
+            if "tag" not in talisman:
+                continue  # an empty slot has no item data, so there is nothing to count
             try:
                 name = talisman["tag"]["display"]["Name"]
                 if name[2:] in seen_names:

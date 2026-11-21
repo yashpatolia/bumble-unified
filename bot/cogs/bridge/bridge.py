@@ -133,6 +133,10 @@ class GuildBridge(commands.Cog):
 
         content = emoji.demojize(message.clean_content)
         content = re.sub(r"<[^:]*(:[^:]+:)\d+>", r"\1", content)
+        # ||spoilered|| text stays in Discord and is never sent to Minecraft.
+        content = re.sub(r"\s{2,}", " ", re.sub(r"\|\|.*?\|\|", "", content, flags=re.DOTALL)).strip()
+        if not content and not message.attachments:
+            return
         command_check = content
 
         # Resolve IGN for author and (if reply) the replied-to user
