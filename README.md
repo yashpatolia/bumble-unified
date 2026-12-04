@@ -31,7 +31,7 @@ Anyone in guild chat (or the Discord bridge channel) can run these. The username
 | `.pb [user] (f/m)(1-7)` | Personal best times for a floor |
 | `.slayer [user]` / `.slayerxp [user] <type>` | Slayer levels / XP for one boss |
 | `.mp [user]` | Magical power |
-| `.chim <looting> <mf>` | Chimera drop chance |
+| `.chim <mf>` | Chimera drop chance |
 | `.petscore [user]` | Pet score |
 | `.warpout [ign]` | The BU bot joins SkyBlock, parties the player and `/p warp`s them to it, then returns to the lobby. Requests queue (needs the bot on 26.1) |
 | `.help` | Lists commands |

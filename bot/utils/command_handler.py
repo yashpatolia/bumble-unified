@@ -6,7 +6,7 @@ from lib import condense
 from lib.hypixel import fetch_mayor_multiplier
 from player import skyblock
 from player import PlayerNotFoundError, HypixelAPIError
-from player.chimera import chim_drop_rates
+from player.chimera import chim_drop_rate, MAGIC_FIND_CAP
 from config import GuildConfig
 
 
@@ -105,7 +105,7 @@ async def _help(username: str, parts: list, client):
         ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore", ".warpout"
     ])
     discord_commands = " | ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <looting> <mf>", ".petscore", ".warpout [ign]"
+        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore", ".warpout [ign]"
     ])
     return username, mc_commands, discord_commands, username
 
@@ -321,11 +321,10 @@ async def _bank(username: str, parts: list, client):
 
 
 async def _chim(username: str, parts: list, client):
-    if len(parts) < 3 or not parts[1].isdigit() or not parts[2].isdigit():
-        return username, "Usage: .chim <looting level> <magic find>", username
-    looting, magic_find = int(parts[1]), int(parts[2])
-    rates = chim_drop_rates(looting, magic_find)
-    return username, f"Chim Drop Rate: L{looting} & {magic_find}✯ [Leg: {rates['legendary']:.2f}%] [Mythic: {rates['mythic']:.2f}%]", username
+    if len(parts) != 2 or not parts[1].isdigit():
+        return username, "Usage: .chim <magic find>", username
+    magic_find = min(int(parts[1]), MAGIC_FIND_CAP)
+    return username, f"Chim Drop Rate: {magic_find}✯ [{chim_drop_rate(magic_find):.2f}%]", username
 
 
 async def _petscore(username: str, parts: list, client):
