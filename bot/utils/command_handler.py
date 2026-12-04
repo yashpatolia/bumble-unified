@@ -51,7 +51,7 @@ async def bridge_commands(client, message: str, username: str, guild_rank: str,
             ".chim":        _chim,
             ".petscore":    _petscore,
             ".pets":        _petscore,
-            ".warpout":     _warpout,
+            # ".warpout":   _warpout,  # disabled: no longer supported
         }
 
         handler = command_map.get(parts[0])
@@ -102,10 +102,10 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
 
 async def _help(username: str, parts: list, client):
     mc_commands = " ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore", ".warpout"
+        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore"
     ])
     discord_commands = " | ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore", ".warpout [ign]"
+        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore"
     ])
     return username, mc_commands, discord_commands, username
 
