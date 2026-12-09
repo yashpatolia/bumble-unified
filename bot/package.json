@@ -20,7 +20,7 @@
   "dependencies": {
     "mineflayer": "^4.39.0",
     "patch-package": "^8.0.1",
-    "skyhelper-networth": "^2.11.1"
+    "skyhelper-networth": "^2.12.1"
   },
   "type": "commonjs",
   "bugs": {
