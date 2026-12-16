@@ -25,5 +25,5 @@ export function LevelTrendChart({ points, days }: { points: LevelTrendPoint[]; d
     return <div className="chart-empty">Level history builds up one snapshot per member per day, so this graph needs a couple of days of data.</div>
   }
   const q = Math.floor((days - 1) / 4)
-  return <AreaChart slots={slots} xTicks={[0, q, q * 2, q * 3, days - 1]} yMode="fit" unit="avg level" decimals={1} ariaLabel="Average Skyblock level over time" />
+  return <AreaChart slots={slots} xTicks={[0, q, q * 2, q * 3, days - 1]} yMode="fit" unit="avg level" decimals={2} ariaLabel="Average Skyblock level over time" />
 }

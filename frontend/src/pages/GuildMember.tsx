@@ -62,7 +62,7 @@ export default function GuildMember() {
 
   const span = h.length > 1 ? `since ${h[0].t}` : 'no history yet'
   const kpis = [
-    { label: 'Skyblock level', value: num(data.level, 1), sub: stats.lvlGain != null ? `${gain(stats.lvlGain, 1)} ${span}` : span },
+    { label: 'Skyblock level', value: num(data.level, 2), sub: stats.lvlGain != null ? `${gain(stats.lvlGain, 2)} ${span}` : span },
     { label: 'Catacombs', value: stats.cata != null ? num(stats.cata, 2) : 'n/a', sub: stats.cataGain != null ? `${gain(stats.cataGain, 2)} ${span}` : 'Tracked daily' },
     { label: 'Slayer XP', value: stats.slayer != null ? num(stats.slayer) : 'n/a', sub: stats.slayerGain != null ? `${gain(stats.slayerGain)} ${span}` : 'Tracked daily' },
     { label: 'Messages', value: data.messages_90d != null ? `${num(data.messages_90d)}` : 'n/a', sub: data.messages_total != null ? `${num(data.messages_total)} all time, 90 days shown` : 'No UUID yet' },
@@ -105,7 +105,7 @@ export default function GuildMember() {
       <div className="stack" style={{ marginBottom: 16 }}>
         <div className="card reveal" style={{ '--i': 7 } as React.CSSProperties}>
           <div className="card-head"><span className="card-title">Skyblock level</span><span className="card-sub">Daily, last 90 days</span></div>
-          <HistoryChart height={340} points={h.map(p => ({ t: p.t, v: p.level }))} unit="level" decimals={1} ariaLabel={`${data.ign} Skyblock level over time`} />
+          <HistoryChart height={340} points={h.map(p => ({ t: p.t, v: p.level }))} unit="level" decimals={2} ariaLabel={`${data.ign} Skyblock level over time`} />
         </div>
         <div className="card reveal" style={{ '--i': 8 } as React.CSSProperties}>
           <div className="card-head"><span className="card-title">Catacombs level</span><span className="card-sub">Daily, last 90 days</span></div>
@@ -125,7 +125,7 @@ export default function GuildMember() {
                 <div className="k-label">Rank</div>
                 <div><b>{data.rank || 'None'}</b>
                   {data.next_rank
-                    ? <span className="card-sub"> . next: {data.next_rank.label} above level {data.next_rank.level} ({Math.max(data.next_rank.level - (data.level ?? 0), 0).toFixed(1)} to go)</span>
+                    ? <span className="card-sub"> . next: {data.next_rank.label} above level {data.next_rank.level} ({Math.max(data.next_rank.level - (data.level ?? 0), 0).toFixed(2)} to go)</span>
                     : <span className="card-sub"> . top rank</span>}
                 </div>
               </div>

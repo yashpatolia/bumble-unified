@@ -161,9 +161,9 @@ function LevelsBoard({ key_ }: { key_: string }) {
                       <td className="text-muted hide-sm">{p.rank}</td>
                       <td style={{ textAlign: 'right', minWidth: 170 }}>
                         <div className={`num ${mode === 'climbers' ? 'gain-up' : ''}`} style={{ fontWeight: 700 }}>
-                          {mode === 'climbers' ? '+' : ''}{value.toFixed(1)}
+                          {mode === 'climbers' ? '+' : ''}{value.toFixed(2)}
                           {mode === 'top' && p.gain != null && p.gain !== 0 && (
-                            <span className={p.gain > 0 ? 'gain-up' : 'gain-down'} style={{ marginLeft: 8, fontSize: 12 }}>{p.gain > 0 ? '+' : ''}{p.gain.toFixed(1)} in {days}d</span>
+                            <span className={p.gain > 0 ? 'gain-up' : 'gain-down'} style={{ marginLeft: 8, fontSize: 12 }}>{p.gain > 0 ? '+' : ''}{p.gain.toFixed(2)} in {days}d</span>
                           )}
                         </div>
                         {partial && <div className="card-sub">over {p.days_covered}d of history</div>}

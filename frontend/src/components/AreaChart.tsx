@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 const DEFAULT_HEIGHT = 230
-const PAD = { top: 14, right: 14, bottom: 26, left: 40 }
+const PAD = { top: 14, right: 14, bottom: 26, left: 48 }
 
 export interface Slot {
   label: string

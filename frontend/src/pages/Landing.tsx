@@ -66,7 +66,7 @@ export default function Landing() {
               <span className="badge badge-on"><span className="dot on" />Connected</span>
             </div>
             <div className="preview-kpis">
-              {[['126', 'Members'], ['38', 'Online now'], ['214', 'Average level']].map(([v, l]) => (
+              {[['126', 'Members'], ['38', 'Online now'], ['214.37', 'Average level']].map(([v, l]) => (
                 <div key={l}><div className="k-value num" style={{ fontSize: 26 }}>{v}</div><div className="k-sub">{l}</div></div>
               ))}
             </div>

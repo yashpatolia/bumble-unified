@@ -11,6 +11,7 @@ from lib.dupe_notice import should_post_duplicate_notice
 from lib.get_uuid import get_uuid
 from lib.guild_settings import get_rank_requirements
 from lib.hypixel import fetch_member_stats
+from lib.join_accept import AcceptButton, post_join_request
 from lib.offload import offload
 from lib.rankup import guild_rank_change
 from lib.relay import relay_to_other_guilds
@@ -205,14 +206,16 @@ class GuildMessageHandler(commands.Cog):
                     skyblock_level, gamemode = player.level.highest
                     embed = discord.Embed(
                         colour=discord.Colour.dark_blue(),
-                        description=f"{gamemode}`{player.username}` requested to join [{config.short_name}]! [Level: {skyblock_level:.1f}]",
+                        description=f"{gamemode}`{player.username}` requested to join [{config.short_name}]! [Level: {skyblock_level:.2f}]",
                     )
-                    self.client.officer.send(embed=embed)
+                    asyncio.run_coroutine_threadsafe(
+                        post_join_request(self.client, config.key, player.username, embed), self._loop)
                     logs.send(embed=embed)
                 except Exception as e:
                     logging.error(e)
 
 
 async def setup(client):
+    client.add_dynamic_items(AcceptButton)
     for config in client.guild_configs.values():
         await client.add_cog(GuildMessageHandler(client, config))

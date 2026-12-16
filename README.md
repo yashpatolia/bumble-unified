@@ -34,8 +34,9 @@ Anyone in guild chat (or the Discord bridge channel) can run these. The username
 | `.mp [user]` | Magical power |
 | `.chim <mf>` | Chimera drop chance |
 | `.ga [user]` | Garden pests killed and unique visitors served |
-| `.petscore [user]` | Pet score |
-| `.help` | Lists commands |
+| `.rank [user]` | Guild rank and levels to the next one |
+| `.help [command]` | List commands, or show one's usage |
+| `.petscore [user]` / `.ps` | Pet score |
 
 Networth and sack values come from [skyhelper-networth](https://www.npmjs.com/package/skyhelper-networth).
 

@@ -8,7 +8,9 @@ from lib.hypixel import fetch_mayor_multiplier
 from player import skyblock
 from player import PlayerNotFoundError, HypixelAPIError
 from player.chimera import chim_drop_rate, MAGIC_FIND_CAP
-from config import GuildConfig
+from config import GUILD_CONFIGS, GuildConfig
+from db import manager
+from lib.guild_settings import get_rank_requirements
 
 
 async def bridge_commands(client, message: str, username: str, guild_rank: str,
@@ -23,39 +25,7 @@ async def bridge_commands(client, message: str, username: str, guild_rank: str,
         state = "/oc" if chat_state in ("Officer", "oc") else "/gc"
         webhook = client.officer if chat_state in ("Officer", "oc") else client.bridge
 
-        command_map = {
-            ".help":        _help,
-            ".commands":    _help,
-            ".lvl":         _skyblock_level,
-            ".level":       _skyblock_level,
-            ".sblvl":       _skyblock_level,
-            ".hlvl":        _highest_level,
-            ".hlevel":      _highest_level,
-            ".nw":          _networth,
-            ".networth":    _networth,
-            ".sacks":       _sacks,
-            ".sax":         _sacks,
-            ".slayer":      _slayers,
-            ".slayers":     _slayers,
-            ".slayerxp":    _slayer_xp,
-            ".sxp":         _slayer_xp,
-            ".cata":        _catacombs,
-            ".catacombs":   _catacombs,
-            ".rtc":         _runs_to_cata_level,
-            ".rtca":        _runs_to_class_average,
-            ".rtcaf":       _runs_to_class_average_skip,
-            ".pb":          _catacombs_pb,
-            ".pbs":         _catacombs_pb,
-            ".mp":          _magical_power,
-            ".magicalpower": _magical_power,
-            ".bank":        _bank,
-            ".chim":        _chim,
-            ".petscore":    _petscore,
-            ".pets":        _petscore,
-            ".ga":          _garden,
-        }
-
-        handler = command_map.get(parts[0])
+        handler = COMMANDS.get(parts[0])
         if handler is None:
             return
 
@@ -97,13 +67,34 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
 
 
 async def _help(username: str, parts: list, client):
-    mc_commands = " ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore", ".ga"
-    ])
-    discord_commands = " | ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore", ".ga"
-    ])
-    return username, mc_commands, discord_commands, username
+    # In game, names go without their dots and separators: a long dotted list doesn't show up.
+    if len(parts) > 1 and parts[1]:
+        handler = COMMANDS.get("." + parts[1].lstrip(".?"))
+        usage = _USAGE.get(handler, "No such command, try .help")
+        return username, usage, username
+    names = " ".join(name for name in _LISTED)
+    return username, f"{names} (help <name> for usage)", username
+
+
+async def _rank(username: str, parts: list, client):
+    username = parts[1] if len(parts) > 1 else username
+    key = manager.get_guild_key_for_ign(username)
+    if key is None:
+        return username, "Not in BK or BU", username
+    config = GUILD_CONFIGS[key]
+    player = skyblock.Player(username=username)
+    level, _ = player.level.highest
+    ranks = get_rank_requirements(config)
+    labels = {bot_rank: hypixel_rank for hypixel_rank, bot_rank in config.discord_rank_map.items()}
+    row = manager.get_member_row(key, username)
+    current = (row[1] if row else None) or "Unknown"
+    upcoming = next(((r, req) for r, req in ranks.items() if req >= level), None)
+    if upcoming is None:
+        progress = "Top rank reached"
+    else:
+        r, req = upcoming
+        progress = f"Next: {labels.get(r, r)} above {req} ({max(req - level, 0):.2f} to go)"
+    return f"{player.username}{player.gamemode}", f"{config.short_name} {current}, level {level:.2f} - {progress}", username
 
 
 async def _skyblock_level(username: str, parts: list, client):
@@ -337,3 +328,50 @@ async def _garden(username: str, parts: list, client):
         f"Pests Killed - {player.pests_killed:,} | Unique Visitors Served - {player.unique_visitors_served():,}",
         username,
     )
+
+
+COMMANDS = {
+    ".help": _help, ".commands": _help,
+    ".rank": _rank,
+    ".lvl": _skyblock_level, ".level": _skyblock_level, ".sblvl": _skyblock_level,
+    ".hlvl": _highest_level, ".hlevel": _highest_level,
+    ".nw": _networth, ".networth": _networth,
+    ".sacks": _sacks, ".sax": _sacks,
+    ".slayer": _slayers, ".slayers": _slayers,
+    ".slayerxp": _slayer_xp, ".sxp": _slayer_xp,
+    ".cata": _catacombs, ".catacombs": _catacombs,
+    ".rtc": _runs_to_cata_level,
+    ".rtca": _runs_to_class_average,
+    ".rtcaf": _runs_to_class_average_skip,
+    ".pb": _catacombs_pb, ".pbs": _catacombs_pb,
+    ".mp": _magical_power, ".magicalpower": _magical_power,
+    ".bank": _bank,
+    ".chim": _chim,
+    ".petscore": _petscore, ".pets": _petscore, ".ps": _petscore,
+    ".ga": _garden,
+}
+
+_LISTED = ("rank", "lvl", "hlvl", "nw", "sacks", "cata", "rtc", "rtca", "rtcaf", "slayer",
+           "sxp", "pb", "mp", "bank", "chim", "ps", "ga")
+
+# One line each, shown by ".help <name>". <> is required, [] is optional.
+_USAGE = {
+    _help: "help [name] - list commands, or show one's usage",
+    _rank: "rank [ign] - guild rank and levels to the next one",
+    _skyblock_level: "lvl [ign] - Skyblock level",
+    _highest_level: "hlvl [ign] - highest level on any profile",
+    _networth: "nw [ign] - networth",
+    _sacks: "sacks [ign] - value of sacks",
+    _slayers: "slayer [ign] - slayer levels",
+    _slayer_xp: "sxp <type> [ign] - XP for one slayer",
+    _catacombs: "cata [ign] - Catacombs level, secrets, S/R",
+    _runs_to_cata_level: "rtc [ign] [level] [floor] - runs to a Cata level (default 50, m7)",
+    _runs_to_class_average: "rtca [ign] [floor] - runs to class average 50 (default m7)",
+    _runs_to_class_average_skip: "rtcaf [ign] <a b h m t> [floor] - rtca, skipping those classes",
+    _catacombs_pb: "pb <f1-f7/m1-m7> [ign] - best run times",
+    _magical_power: "mp [ign] - magical power",
+    _bank: "bank [ign] - bank and purse",
+    _chim: "chim <magic find> - Chimera drop chance",
+    _petscore: "ps [ign] - pet score",
+    _garden: "ga [ign] - garden pests and visitors",
+}

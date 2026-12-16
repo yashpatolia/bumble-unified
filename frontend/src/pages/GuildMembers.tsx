@@ -422,14 +422,14 @@ export default function GuildMembers() {
                         />
                       </td>
                       <td className="num" style={{ whiteSpace: 'nowrap' }} title={m.stats_fetched_at ? `Stats fetched ${new Date(m.stats_fetched_at * 1000).toLocaleString()}` : undefined}>
-                        {m.skyblock_level != null ? m.skyblock_level.toFixed(1) : 'N/A'}
+                        {m.skyblock_level != null ? m.skyblock_level.toFixed(2) : 'N/A'}
                         {m.level_gain_90d != null && (
                           <div
                             className={m.level_gain_90d >= 0 ? 'gain-up' : 'gain-down'}
                             style={{ fontSize: 12 }}
                             title={m.level_gain_days != null && m.level_gain_days < 90 ? `Change over the ${m.level_gain_days} days of history recorded so far (90 days once enough builds up)` : 'Change over the last 90 days'}
                           >
-                            {m.level_gain_90d >= 0 ? '+' : ''}{m.level_gain_90d.toFixed(1)}
+                            {m.level_gain_90d >= 0 ? '+' : ''}{m.level_gain_90d.toFixed(2)}
                           </div>
                         )}
                       </td>

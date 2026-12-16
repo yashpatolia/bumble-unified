@@ -119,7 +119,7 @@ export default function GuildOverviewPage() {
         {[
           { label: 'Members', value: stats ? stats.total : (data.member_count || '...'), sub: stats ? `${stats.online} online right now` : 'Loading roster' },
           { label: 'Online now', value: stats ? stats.online : '...', sub: stats && stats.total ? `${Math.round((stats.online / stats.total) * 100)}% of the guild` : '' },
-          { label: 'Average level', value: stats ? stats.avg.toFixed(0) : '...', sub: 'Skyblock level, bots excluded' },
+          { label: 'Average level', value: stats ? stats.avg.toFixed(2) : '...', sub: 'Skyblock level, bots excluded' },
           { label: 'Discord linked', value: stats ? `${stats.linked}/${stats.total}` : '...', sub: stats ? `${stats.total - stats.linked} not linked` : '' },
         ].map((k, i) => (
           <div key={k.label} className="card kpi reveal" style={{ '--i': 2 + i } as React.CSSProperties}>
@@ -148,8 +148,8 @@ export default function GuildOverviewPage() {
                   const delta = trend[trend.length - 1].avg - trend[0].avg
                   return (
                     <span className="card-sub">
-                      <b className="num" style={{ color: 'var(--text)' }}>{trend[trend.length - 1].avg.toFixed(1)}</b>{' '}
-                      <span className={delta >= 0 ? 'gain-up' : 'gain-down'}>{delta >= 0 ? '+' : ''}{delta.toFixed(1)}</span> in {trendDays} days
+                      <b className="num" style={{ color: 'var(--text)' }}>{trend[trend.length - 1].avg.toFixed(2)}</b>{' '}
+                      <span className={delta >= 0 ? 'gain-up' : 'gain-down'}>{delta >= 0 ? '+' : ''}{delta.toFixed(2)}</span> in {trendDays} days
                     </span>
                   )
                 })()}
@@ -219,7 +219,7 @@ export default function GuildOverviewPage() {
                   <div className="attn" key={m.ign} style={{ cursor: 'default' }}>
                     {m.uuid ? <img src={`https://mc-heads.net/avatar/${m.uuid}/32`} alt="" width={32} height={32} style={{ borderRadius: 8 }} /> : <span className="avatar-fallback" style={{ borderRadius: 8 }}>{m.ign[0]}</span>}
                     <span className="attn-body"><div className="attn-label">{m.ign}</div><div className="attn-who">{m.rank}</div></span>
-                    <span className="gain-up num">+{(m.level_gain_90d ?? 0).toFixed(1)}</span>
+                    <span className="gain-up num">+{(m.level_gain_90d ?? 0).toFixed(2)}</span>
                   </div>
                 ))}
               </div>

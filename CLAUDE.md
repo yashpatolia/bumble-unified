@@ -147,7 +147,8 @@ bumble-unified/
     │   ├── chat_text.py      # one_line()/fit_chat(): outgoing Minecraft chat is one line, at most 256 characters
     │   ├── presence.py       # batches online/offline notices into one Discord message
     │   ├── __init__.py       # Re-exports all lib symbols
-    │   ├── mentions.py       # resolve_mentions(): turns @name in guild chat into safe Discord pings (max 3, allowed_mentions whitelist)
+    │   ├── join_accept.py    # Accept button on join requests: bot-posted (webhooks cannot carry buttons), sends /guild accept, staff only, survives restarts
+│   ├── mentions.py       # resolve_mentions(): turns @name in guild chat into safe Discord pings (max 3, allowed_mentions whitelist)
     │   ├── levels.py         # catacombs_level(xp): level maths shared by player/ and the panel
     │   ├── roster.py         # detect_renames(): recognise a renamed member from a /guild list so their history is kept
     │   ├── role_sync.py      # sync_member_roles(): keeps a linked member's Discord rank role in step with their guild rank
@@ -286,7 +287,7 @@ bumble-unified/
 - Accumulates `/guild list` output into `state.guild_list` and `/guild online` output into `state.guild_online`; both flags (`save_guild_list` / `save_guild_online`) are set externally, primarily by `bot_ipc.py`'s `/guild/{key}/members` endpoint (and `save_guild_list` also by the `/bk-guild list` / `/bu-guild list` slash commands).
 - Detects system events (join, leave, kick, mute, unmute, promote, demote, invite result, join request) and sends embeds to bridge/officer/logs webhooks; join/leave/kick/promote/demote also update the `guild_members` table via regex-extracted IGN/rank.
 - On a `joined the guild!` message, schedules `_auto_fetch_and_rank()`: waits 5s, resolves the new member's UUID, fetches their Skyblock stats, stores them, and immediately runs `guild_rank_change()` against the guild's starting rank so new members are correctly ranked without waiting for the background refresh cycle.
-- For join requests, fetches the applicant's Skyblock level via `skyblock.Player` and includes it in the embed.
+- For join requests, fetches the applicant's Skyblock level via `skyblock.Player` and includes it in the embed, which the bot posts to the officer channel with an Accept button (`lib/join_accept.py`).
 
 ### `cogs/tasks/member_refresh.py`
 - `MemberRefreshTask` is a `discord.ext.tasks` loop (`_MEMBER_INTERVAL = 5` seconds) that continuously refreshes exactly one guild member's stats per tick, picking `manager.get_oldest_stats_member()` (oldest `stats_fetched_at`, `NULL`s first) each time.
@@ -310,7 +311,7 @@ bumble-unified/
 - `/apply` reads the applicant's profile off the event loop (`asyncio.to_thread`), answers an unknown IGN or Hypixel error without creating a ticket, and posts an embed in the new ticket: Skyblock level, Catacombs level, slayer levels, which rank they would hold against the guild's live requirements (`get_rank_requirements`), how far the next rank is, and a footer if they are already on a roster.
 
 ### `utils/command_handler.py`
-- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches `.help`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.mp`, `.bank`, `.chim <mf>`, `.petscore`, `.ga [ign]` (garden: pests killed from the bestiary, unique visitors served from `/v2/skyblock/garden`).
+- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches (via the `COMMANDS` table) `.help [name]` (usage lines in `_USAGE`; add one for every new command, and to `_LISTED`), `.rank [ign]`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.mp`, `.bank`, `.chim <mf>`, `.petscore`/`.ps`, `.ga [ign]` (garden: pests killed from the bestiary, unique visitors served from `/v2/skyblock/garden`).
 - Each handler is a private `async` function that returns `(display_name, response_text, raw_username)`. The dispatcher sends the response to all guild bots and the appropriate webhook.
 - There is no in-game `.ranks` command anymore — rank auto-updates happen continuously via `cogs/tasks/member_refresh.py` and immediately on join via `message_handler.py`'s `_auto_fetch_and_rank()`.
 

@@ -29,7 +29,7 @@ def _rank_check(config, level: float) -> tuple[str, str]:
     if upcoming is None:
         return verdict, "Already above every rank requirement."
     r, req = upcoming
-    return verdict, f"**{label.get(r, r)}** needs level above {req} ({max(req - level, 0):.1f} to go)"
+    return verdict, f"**{label.get(r, r)}** needs level above {req} ({max(req - level, 0):.2f} to go)"
 
 
 def _stats_embed(config, player: skyblock.Player, level: float) -> discord.Embed:
@@ -92,7 +92,7 @@ class Apply(commands.Cog):
         )
         await interaction.edit_original_response(embed=embed)
         await channel.send(
-            f"{staff_role.mention} New application from **{player.username}** (Level: {skyblock_level:.1f})",
+            f"{staff_role.mention} New application from **{player.username}** (Level: {skyblock_level:.2f})",
             embed=_stats_embed(config, player, skyblock_level),
         )
 
