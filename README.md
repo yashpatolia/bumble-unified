@@ -7,6 +7,7 @@ A Discord bot and web panel that bridge two Hypixel Skyblock guilds, **Bumble Ki
 ### Guild bridge
 - Relays guild and officer chat between Minecraft and Discord in both directions.
 - Cross-relays chat between the two guilds in-game with `[BK]` / `[BU]` prefixes.
+- Groups members coming online and going offline into one Discord message every 10 seconds at most.
 - Posts joins, leaves, kicks, mutes, promotions, demotions and join requests to Discord as embeds. Join requests include the applicant's Skyblock level.
 - Reconnects automatically when a Minecraft bot drops.
 
@@ -32,8 +33,8 @@ Anyone in guild chat (or the Discord bridge channel) can run these. The username
 | `.slayer [user]` / `.slayerxp [user] <type>` | Slayer levels / XP for one boss |
 | `.mp [user]` | Magical power |
 | `.chim <mf>` | Chimera drop chance |
+| `.ga [user]` | Garden pests killed and unique visitors served |
 | `.petscore [user]` | Pet score |
-| `.warpout [ign]` | The BU bot joins SkyBlock, parties the player and `/p warp`s them to it, then returns to the lobby. Requests queue (needs the bot on 26.1) |
 | `.help` | Lists commands |
 
 Networth and sack values come from [skyhelper-networth](https://www.npmjs.com/package/skyhelper-networth).
@@ -55,10 +56,12 @@ Every guild chat message has a small chance to drop a dye. Each player's collect
 React panel with Discord login (and a read-only guest mode):
 - **Overview**: connection status, member count, live chat and online-member history.
 - **Members**: the full roster with level, 90-day level change, last login, chat activity, linked Discord account and "needs attention" flags (inactive, kick risk, stale stats). Staff can kick, invite, excuse members and link accounts.
-- **Leaderboard**: message counts for lifetime, this month and this week.
-- **Config**: rank requirements, attention thresholds and activity tiers per guild.
+- **Member pages**: level, Catacombs and slayer history charts, plus roster history.
+- **Leaderboard**: top and fastest-climbing levels, and message counts (all time, month, week).
+- **Config**: rank requirements, attention thresholds, activity tiers and Minecraft version per guild.
+- **Global settings**: extra censored words and the dye catalog.
 - **Dyes**: your collection, other players' collections and recent drops.
-- **Admin / Users**: start, stop and restart the bots, refresh stats, view Hypixel API usage, and manage panel users and their permissions.
+- **Admin / Users**: view Hypixel API usage and manage panel users and their permissions. Bots are started, stopped and restarted from each guild's Overview.
 
 ## Architecture
 
@@ -94,10 +97,10 @@ bumble-unified/
 │   ├── web_main.py        # Panel process entry point
 │   ├── bot_ipc.py         # Internal API the panel calls
 │   ├── config.py          # Env config + per-guild GuildConfig
-│   ├── constants.py       # Static game data (XP tables, dyes, boosts)
+│   ├── constants.py       # Static game data (XP tables, boosts)
 │   ├── cogs/              # Discord cogs: bridge, slash commands, background tasks
 │   ├── db/                # Database access and numbered SQL migrations
-│   ├── lib/               # Small helpers (HTTP, UUID cache, rank changes, panel settings)
+│   ├── lib/               # Small helpers (HTTP, UUID cache, rank changes, panel settings, censoring)
 │   ├── player/            # Skyblock stat calculations
 │   ├── utils/             # In-game command dispatcher, dye rolls
 │   └── web/               # Panel API routes and auth
@@ -160,14 +163,14 @@ Secrets and Discord IDs live in `.env` (see [example.env](example.env) for the f
 | `HYPIXEL_API_KEY` | Hypixel API key, limited to 300 requests per 5 minutes and shared by every feature |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `KINDERGARTEN_USERNAME` / `UNIVERSITY_USERNAME` | Microsoft accounts for the Minecraft bots |
-| `MINECRAFT_VERSION` | Protocol version the bots connect with: `26.1` to sit in SkyBlock (needed for `.warpout`), default `1.8.9`. Bots fall back to 1.8.9 on their own if 26.1 keeps disconnecting |
+| `MINECRAFT_VERSION` | Protocol version the bots connect with: `26.1` to join SkyBlock, default `1.8.9`. Bots fall back to 1.8.9 on their own if 26.1 keeps disconnecting |
 | `BRIDGE_CHANNEL` / `OFFICER_CHANNEL` | Webhook URLs for the bridge channels |
 | `*_STAFF_ROLE_ID`, `EXEC_ROLE_ID` | Roles that gate slash commands |
 | `PANEL_DISCORD_CLIENT_ID` / `_SECRET` / `PANEL_REDIRECT_URI` | Discord OAuth2 app for panel login |
 | `PANEL_JWT_SECRET`, `BOT_IPC_SECRET` | Random secrets: `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `PANEL_ADMIN_DISCORD_ID` | Panel owner, made an admin on first login |
 
-Settings that change often are edited on the panel's **Config** page instead of `.env`: rank requirements, inactivity thresholds, activity tiers, each bot's Minecraft version (applied on its next restart), warpout options, extra censored chat words, and the dye catalog (add, edit or remove dyes, their drop weights, Discord roles and emojis). Most take effect within about 20 seconds, with no restart.
+Settings that change often are edited on the panel's **Config** and **Global settings** pages instead of `.env`: rank requirements, inactivity thresholds, activity tiers, each bot's Minecraft version (applied on its next restart), extra censored chat words, and the dye catalog (add, edit or remove dyes, their drop weights, Discord roles and emojis). Most take effect within about 20 seconds, with no restart.
 
 ## Deployment
 

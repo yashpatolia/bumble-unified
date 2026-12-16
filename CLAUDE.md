@@ -16,7 +16,7 @@ Bumble is a Discord bot that acts as a bridge between two Hypixel Skyblock Minec
 - Tracks armor dye drops per player and assigns Discord color roles
 - Links Discord accounts to Minecraft UUIDs via Hypixel social media verification
 - Manages guild application ticket channels
-- Exposes a web panel (React + FastAPI) for bot control, guild member/leaderboard browsing, and live log streaming
+- Exposes a web panel (React + FastAPI) for bot control, guild member/leaderboard browsing and settings
 
 ---
 
@@ -139,9 +139,14 @@ bumble-unified/
     │
     ├── lib/                  # Low-level utility functions (no Discord, no cog state)
     │   ├── guild_settings.py # per-guild panel settings: rank requirements, attention thresholds, activity tiers, Minecraft version; 20s cache
-    │   ├── shared_settings.py # shared panel settings: warpout (bot, queue size, invite timeout) and extra censored words; 20s cache
+    │   ├── shared_settings.py # shared panel settings: extra censored words; 20s cache
+    │   ├── avatar.py         # mc_avatar_url(): player head image for webhook messages
+    │   ├── censor.py         # censor(): masks words in the panel chat feed
+    │   ├── dupe_notice.py    # collapses Hypixel's duplicate-message notices
+    │   ├── relay.py          # relay_to_other_guilds()
+    │   ├── chat_text.py      # one_line()/fit_chat(): outgoing Minecraft chat is one line, at most 256 characters
+    │   ├── presence.py       # batches online/offline notices into one Discord message
     │   ├── __init__.py       # Re-exports all lib symbols
-    │   ├── chat_wait.py      # wait_for_chat()/feed(): let async code wait for a specific Minecraft chat line
     │   ├── mentions.py       # resolve_mentions(): turns @name in guild chat into safe Discord pings (max 3, allowed_mentions whitelist)
     │   ├── levels.py         # catacombs_level(xp): level maths shared by player/ and the panel
     │   ├── roster.py         # detect_renames(): recognise a renamed member from a /guild list so their history is kept
@@ -162,22 +167,29 @@ bumble-unified/
     │   ├── level.py          # SkyblockLevel — current and highest level across profiles
     │   ├── catacombs.py      # Catacombs — level, secrets, S/R, PB times, .rtc's runs_to_level()
     │   ├── class_average.py  # ClassAverage — class XP, XP boosts, runs remaining to a class average
-    │   ├── slayers.py        # Slayers — claimed levels for all 6 boss types
+    │   ├── slayers.py        # Slayers: claimed levels for all 6 boss types
+    │   ├── chimera.py        # chim_drop_rate(): Chimera I drop chance from magic find
     │   ├── magical_power.py  # MagicalPower — decodes talisman bag NBT, calculates MP
     │   └── networth.py       # Networth — delegates to skyhelper-networth JS library
     │
     ├── utils/
     │   ├── command_handler.py # bridge_commands() — routes .commands from Minecraft/Discord
-    │   ├── roll_dye.py        # roll_dye(): weighted random dye drop, announces if new
-    │   └── warpout.py         # warpout(): .warpout, party a player and /p warp them to a bot in SkyBlock
+    │   └── roll_dye.py        # roll_dye(): weighted random dye drop, announces if new
     │
     ├── web/                  # FastAPI web panel backend
     │   ├── app.py             # create_app() factory — mounts routers, OAuth2, /api/me, SPA fallback
     │   ├── auth.py             # Discord OAuth2 exchange, JWT create/verify, FastAPI permission dependencies
     │   └── routes/
-    │       ├── bots.py         # /api/bots/* — bot status, guild overview/members/leaderboard, link mgmt, IPC proxy
-    │       ├── users.py        # CRUD /api/users — panel user management (admin only)
-    │       └── dyes.py         # /api/dyes/* — own/other players' dye profiles, search, recent drops
+    │       ├── bot_control.py  # bot status, restart, stop
+    │       ├── guild_data.py   # guild overview, members, leaderboards, activity
+    │       ├── member_actions.py # excuse, kick, invite
+    │       ├── links.py        # link/unlink members to Discord
+    │       ├── guild_config.py # per-guild settings
+    │       ├── settings.py     # shared settings, Discord roles
+    │       ├── stats_refresh.py # manual stats refresh
+    │       ├── api_usage.py    # Hypixel API usage
+    │       ├── users.py        # panel user management
+    │       └── dyes.py         # dye profiles, search, recent drops, catalog
     │
     └── cogs/
         ├── errors/
@@ -222,12 +234,12 @@ bumble-unified/
 
 ### `bot/web_main.py`
 - Separate process entry point for the web panel. Applies DB migrations, then serves `web/app.py`'s FastAPI app with uvicorn on `PANEL_PORT`.
-- Does **not** hold a `Client` instance — all bot state is read through the IPC API in `web/routes/bots.py`.
+- Does **not** hold a `Client` instance — all bot state is read through the IPC API (`web/ipc_client.py`).
 
 ### `bot/bot_ipc.py`
 - `create_ipc_app(client)` builds a FastAPI app that runs only inside the bot process, bound to `127.0.0.1:BOT_IPC_PORT`.
 - Every route requires the `X-IPC-Secret` header (via `_verify`) to match `BOT_IPC_SECRET` when that env var is set.
-- Routes: `GET /status` (per-guild connection status), `POST /guild/{key}/kick` and `POST /guild/{key}/invite` (validate the IGN, send `/guild kick|invite` in game, and post an audit line with the panel user's name to the guild logs webhook; kick requires the target to be on the roster and never the bot itself), `GET /guild/{key}/overview` (live member count + recent chat), `GET /guild/{key}/members` (triggers `/guild list` + `/guild online` in-game, parses the output, syncs it to `guild_members`, and returns the merged online/offline member list — falls back to the DB cache if the bot isn't connected), `POST /restart/{key}`, `POST /stop/{key}`, `GET /api-usage`, `GET /emojis` (the bot's application emojis) and `POST /emojis` (uploads a new application emoji from base64 image data).
+- Routes: `GET /status` (per-guild connection status), `POST /guild/{key}/kick` and `POST /guild/{key}/invite` (validate the IGN, send `/guild kick|invite` in game, and post an audit line with the panel user's name to the guild logs webhook; kick requires the target to be on the roster and never the bot itself), `GET /guild/{key}/overview` (live member count + recent chat), `GET /guild/{key}/members` (triggers `/guild list` + `/guild online` in-game, parses the output, syncs it to `guild_members`, and returns the merged online/offline member list — falls back to the DB cache if the bot isn't connected), `POST /restart/{key}`, `POST /stop/{key}`, `GET /roles`, `POST /sync-roles`, `GET /emojis` (the bot's application emojis) and `POST /emojis` (uploads a new application emoji from base64 image data).
 
 ### `config.py`
 - Loads all env vars and defines every scalar config constant the rest of the code imports.
@@ -241,12 +253,12 @@ bumble-unified/
   - `discord_rank_map` — maps Hypixel guild rank names to bot rank keys, used by the background refresh task and auto-rank-on-join
   - `bridge_channel_id` / `officer_channel_id` — which Discord channels feed into this guild's MC chat (`None` = no Discord→MC listener for that guild)
 - `GUILD_CONFIGS: dict[str, GuildConfig] = {'bk': BK_CONFIG, 'bu': BU_CONFIG}` — the master registry. **Adding a new guild = adding one entry here.**
-- Also defines `BOT_IPC_PORT` and (read directly via `os.getenv`, not exported as a constant) `BOT_IPC_URL`/`BOT_IPC_SECRET`, consumed by `web/routes/bots.py`.
+- Also defines `BOT_IPC_PORT` and (read directly via `os.getenv`, not exported as a constant) `BOT_IPC_URL`/`BOT_IPC_SECRET`, consumed by `web/ipc_client.py`.
 
 ### `db/base.py` + `db/manager.py` + `db/queries/`
 - `BaseQueries` (`db/base.py`) wraps a `psycopg2.pool.ThreadedConnectionPool` (min 1, max 10). `_cursor()` is a context manager that commits on success and rolls back on exception, so cog code never manages transactions manually.
 - Each domain — Users, Dyes, Guild Members, Panel Users, API Usage Tracking, Message Counts — is its own mixin under `db/queries/`, inheriting `BaseQueries` for `self._cursor()`. See "Database Schema" below for the tables backing each. A handful of methods legitimately join across two tables (e.g. `UsersQueries.search_users_with_dye_counts` joins `users_dyes`, `DyesQueries.get_recent_drops` joins `users`) — they just live in the mixin for their primary table; no cross-mixin calls are needed since it's all plain SQL.
-- `DatabaseManager` (`db/manager.py`) multiply-inherits all six query mixins and adds nothing else — it's a thin composition root. `db/__init__.py` builds the module-level `manager` singleton from `DATABASE_URL` — cogs do `from db import manager` and call `manager.<any method from any mixin>` exactly as before; the split is invisible to callers.
+- `DatabaseManager` (`db/manager.py`) multiply-inherits all the query mixins and adds nothing else — it's a thin composition root. `db/__init__.py` builds the module-level `manager` singleton from `DATABASE_URL` — cogs do `from db import manager` and call `manager.<any method from any mixin>` exactly as before; the split is invisible to callers.
 - `lib/get_uuid.py` and `lib/get_username.py` still talk to `users` directly (not through `DatabaseManager`) because they are synchronous low-level cache utilities called from non-cog contexts.
 
 ### `db/migrate.py`
@@ -257,6 +269,8 @@ bumble-unified/
 - `GuildBridge` is instantiated once per guild by its `setup()`. Each instance registers a Mineflayer `On(state.bot, "chat")` handler scoped to that guild's bot.
 - **MC → Discord**: parses rank/player/message from guild chat, sends to the shared bridge or officer webhook, logs to `message_logs`, appends to `state.recent_chat` (guild chat only), increments the sender's message count via `manager.increment_message_count`, then relays to all *other* guild bots with a `[BK]`/`[BU]` prefix.
 - **Discord → MC**: only active when `config.bridge_channel_id` is not `None` (currently only BK). Resolves the author's IGN from DB, formats the message (handling replies), sends to every guild bot, and increments the message count for the resolved guild.
+- **Online/offline notices**: `lib/presence.py` holds `joined.`/`left.` lines for 10s and posts one embed (green names joined, red left). A join and leave by the same player inside the window cancel out. Pending notices are lost on a restart.
+- **Outgoing chat**: Discord messages are collapsed to one line (and rejected if over 250 characters); the cross-guild relay and command replies go through `lib/chat_text.py::fit_chat()`, which truncates at 256.
 - **@name pings**: `lib/mentions.py::resolve_mentions()` turns `@name` in guild chat into a real `<@id>` for the Discord relay only (in-game relay, panel chat and message logs stay ping-free). A name matches a linked member's Minecraft name, then a linked member's Discord name, then a server member's username/display name; zero or several matches means no ping. At most 3 distinct pings per message. `@everyone`, `@here`, `<@&role>` and hand-typed `<@id>` are defused with a zero-width space, and every webhook send passes `allowed_mentions_for(ids)` so Discord refuses anything else. Muted players need no handling: Hypixel blocks their guild chat before it reaches the bot.
 - `.commands` in Minecraft or Discord chat are routed to `bridge_commands()` via `run_coroutine_threadsafe` (Mineflayer callbacks run in a thread, not the asyncio event loop).
 
@@ -296,14 +310,9 @@ bumble-unified/
 - `/apply` reads the applicant's profile off the event loop (`asyncio.to_thread`), answers an unknown IGN or Hypixel error without creating a ticket, and posts an embed in the new ticket: Skyblock level, Catacombs level, slayer levels, which rank they would hold against the guild's live requirements (`get_rank_requirements`), how far the next rank is, and a footer if they are already on a roster.
 
 ### `utils/command_handler.py`
-- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches `.warpout [ign]`, `.help`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.mp`, `.bank`, `.chim <mf>`, `.petscore`.
+- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches `.help`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.mp`, `.bank`, `.chim <mf>`, `.petscore`, `.ga [ign]` (garden: pests killed from the bestiary, unique visitors served from `/v2/skyblock/garden`).
 - Each handler is a private `async` function that returns `(display_name, response_text, raw_username)`. The dispatcher sends the response to all guild bots and the appropriate webhook.
 - There is no in-game `.ranks` command anymore — rank auto-updates happen continuously via `cogs/tasks/member_refresh.py` and immediately on join via `message_handler.py`'s `_auto_fetch_and_rank()`.
-
-### `utils/warpout.py` + `lib/chat_wait.py`
-- `.warpout [ign]` (defaults to the sender; from Discord that is the author's linked IGN) always runs on the bot of the guild picked on the Config page (`lib/shared_settings.py` `warpout.guild`, default BU), whichever guild or Discord channel it came from. The bot idles in the lobby. A warpout checks `/locraw` and, if it isn't already in SkyBlock, sends `/skyblock` and waits up to 6s for "Welcome to Hypixel SkyBlock!", up to 3 tries: Hypixel silently ignores a `/skyblock` sent just after a server switch, so no answer means resend straight away, while "kicked while joining"/"rejoin too fast" means wait 60s first. It then runs `/p invite <ign>`, waits up to 60s for "<ign> joined the party.", then `/p warp` and `/p disband`, replying with the outcome. Every disband goes through `_disband()`, which waits for "disbanded the party" (or "not in a party") and retries up to 3 times: Hypixel ignored a `/p disband` sent straight after `/p warp`, which left the previous player in the party to be summoned again by the next warpout. Each run also disbands before inviting unless `state.warpout_party_empty` says the last disband was confirmed (or the last invite failed outright), and waits 2s after the warp before disbanding. All warpout commands (`/locraw`, `/skyblock`, `/p ...`, `/lobby`) go through `_command()`, which spaces them at least 1s apart (`state.last_warpout_command`), because Hypixel drops commands sent too close together and the warpout bot is also relaying guild chat; a "too fast"/"slow down" reply makes the disband back off 3s before retrying. Known invite failures ("Couldn't find a player with that name!", "...since they're not online.", "You cannot invite that player.") are reported directly. When it finishes and nobody else is queued it sends `/lobby` (from SkyBlock that lands in the main lobby); while others are waiting it stays in SkyBlock so they don't each pay for a rejoin. On 1.8.9 it refuses, since Hypixel only lets 26.1+ into SkyBlock (`supports_skyblock()`).
-- Queue: requests run one at a time in arrival order. `state.warpout_lock` is held for a whole invite/warp/disband and `asyncio.Lock` wakes waiters FIFO, so the lock is the queue; `state.warpout_queue` lists the lowercased IGNs waiting or running, for "Queued <ign> for warpout, N ahead" replies, rejecting an IGN already queued, and a cap of `warpout.max_queue` (default 10; the invite timeout, default 60s, is also a panel setting). The queued notice goes out through the `notify` callback that `bridge_commands()` hands to `_warpout` (the one handler that takes it), via `_send_reply()`; the final result is the handler's normal return value. Progress lines go out the same way through `_status()`, which also logs them: "Taking the bot to SkyBlock for <ign>'s warpout...", "Hypixel refused the SkyBlock join, retrying in 60s...", "Invited <ign>, accept the party invite within 60s". Every outcome is logged as "Warpout: <ign>: <result>", so `pm2 logs bumble-bot | grep Warpout` shows what happened.
-- It reads Hypixel's replies through `lib/chat_wait.py`: `wait_for_chat(state, predicate, timeout)` registers a `(predicate, future)` in `state.chat_waiters`, and `cogs/bridge/message_handler.py` passes every `messagestr` line to `feed()`, which resolves matching futures on the event loop (Mineflayer callbacks run on the JSPyBridge thread). Use it for any future command that needs to read Hypixel's reply instead of the sleep-then-read-a-buffer pattern the guild list uses.
 
 ### `player/class_average.py`
 - `ClassAverage` backs the `.rtca [username] [floor]` command (floor defaults to `m7`; the target is always class average 50). It reads `dungeons.player_classes.<class>.experience` — the only place in the codebase that touches class XP.
@@ -320,7 +329,7 @@ bumble-unified/
 - **To add a third guild:** add a new `GroupCog` subclass here and a line in `setup()`.
 
 ### `web/app.py`
-- `create_app()` takes no arguments (there's no live `Client` in this process) and mounts `web/routes/bots.py`, `web/routes/users.py`, and `web/routes/dyes.py` as routers.
+- `create_app()` takes no arguments (there's no live `Client` in this process) and mounts every router in `web/routes/`.
 - Handles Discord OAuth2 callback: exchanges code for a Discord user object, auto-provisions the admin (`PANEL_ADMIN_DISCORD_ID`) as a `panel_users` row on first login, updates the stored Discord name/avatar on every login, issues a JWT, redirects to `/?token=...`.
 - Serves `GET /api/me` (returns JWT claims as JSON, including `can_control_bots`/`can_fetch_api`/`can_manage_links`/`is_owner`).
 - If `frontend/dist/` exists, mounts `/assets` as static files and serves `index.html` for all other routes (SPA fallback). The HTML is **read at startup and cached**; restart the web process after a frontend rebuild or it will serve a stale `index.html` referencing the old JS bundle. If `frontend/dist/` doesn't exist, every route returns a 503 telling you to build it.
@@ -331,7 +340,7 @@ bumble-unified/
 - `create_token()` / `verify_token()` — HS256 JWT, **30-day** expiry. Payload keys: `sub` (discord_id str), `name`, `admin`, `bots` (can_control_bots), `fetch_api`, `manage_links`, `manage_members` (kick/invite), `avatar`, `owner` (is `PANEL_ADMIN_DISCORD_ID`).
 - **Permissions and visibility:** every page is visible to every signed-in viewer (and guests); permissions only gate changing things. Flags: `admin` (everything except owner-only actions), `bots` (start/stop/restart), `fetch_api` (stats refresh), `manage_links`, `manage_members` (kick/invite), `manage_config` (Config tab edits). Owner is `PANEL_ADMIN_DISCORD_ID`.
 - **Guest mode:** `POST /auth/guest` (in `web/app.py`) issues a 24h JWT via `create_guest_token()` with `sub: "guest"`, `guest: true`, and every permission flag false, so all `require_*` dependencies reject mutating routes. `/api/me` returns `is_guest`. Read-only routes that accept `require_auth` also accept guests, with three safeguards: guests get Discord IDs stripped from members/leaderboard/dye-search responses, `GET /api/bots/{key}/members` serves guests a shared 120s cache (so anonymous visitors cannot trigger repeated in-game `/guild list`), and `GET /api/dyes/me` returns `linked: false` for them. `GET /api/bots` (connection status) is `require_auth` so every viewer's sidebar can show it. Frontend: `GuestButton` on the landing and login pages; the sidebar shows a "Guest, read only" badge and a Sign in button.
-- FastAPI dependencies: `require_auth`, `require_admin`, `require_bot_control`, `require_api_fetch`, `require_manage_links`, `require_manage_members`, `require_owner` — all read `Authorization: Bearer <token>` and raise `HTTPException` on failure. Each permission (except `admin`/`owner`) is satisfied by either its own flag or `admin`.
+- FastAPI dependencies: `require_auth`, `require_admin`, `require_bot_control`, `require_api_fetch`, `require_manage_links`, `require_manage_members`, `require_manage_config` — all read `Authorization: Bearer <token>` and raise `HTTPException` on failure. Each permission (except `admin`) is satisfied by either its own flag or `admin`.
 
 ### `web/routes/dyes.py`
 - All routes are `require_auth`-gated, read-only. `GET /api/dyes/me` — resolves the caller's uuid via `manager.get_user_by_discord`, returns `{"linked": false}` if unlinked. `GET /api/dyes/search?q=` — IGN search via `manager.search_users_with_dye_counts`. `GET /api/dyes/user/{uuid}` — another player's profile, 404 if unknown. `GET /api/dyes/recent` — the last 20 unlocks across all players via `manager.get_recent_drops`, newest first.
@@ -343,10 +352,10 @@ bumble-unified/
 - The same `PUT` also takes `minecraft_version` (`26.1` or `1.8.9`, stored in `guild_config.minecraft_version`, migration 025), applied the next time that bot restarts.
 
 ### `web/routes/settings.py` + `lib/shared_settings.py` + dye catalog routes
-- `GET /api/settings` (`require_auth`) / `PUT` (`require_manage_config`): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `warpout` (`guild`, `max_queue`, `invite_timeout`) and `censor` (`words`, extra words `lib/censor.py` masks in the panel chat feed on top of `_BASE_WORDS`; this replaced the `CHAT_CENSOR_WORDS` env var). Read through a 20s cache in both processes.
+- `GET /api/settings` (`require_auth`) / `PUT` (`require_manage_config`): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `censor` (`words`, extra words `lib/censor.py` masks in the panel chat feed on top of `_BASE_WORDS`; this replaced the `CHAT_CENSOR_WORDS` env var). Read through a 20s cache in both processes.
 - `GET /api/dyes/catalog` (`require_auth`), `PUT /api/dyes/catalog/{dye_id}` (add or update) and `DELETE` (removes the dye and every player's unlock of it), both `require_manage_config`. Each dye has `weight` (percent chance per guild chat message; all weights together may not exceed 100), `hex`, and `role_id`/`emoji_id` (both optional; the panel shows the emoji image from Discord's CDN; migration 025, seeded from the old `DYE_ROLES`/`DYE_EMOJIS` constants), read by `/dyes` and `/admin reset-dyes` via `manager.get_dye_roles()`/`get_dye_emoji()`.
 - The emoji is picked on the Dyes tab from the bot's own Discord emojis (`GET /api/dyes/emojis`, proxied to the bot's IPC, so an offline bot falls back to a plain ID box) or uploaded there (`POST /api/dyes/emojis`, `require_manage_config`: PNG/JPG/GIF up to 256 KB, name from the dye id, created as an application emoji by `bot_ipc.py`). The panel renders emojis from Discord's CDN by id. A dye whose saved emoji id is no longer among the bot's emojis shows "Not found" in the catalog, with a one-click "Use" when an emoji named after the dye exists.
-- Frontend: these live on their own page, `pages/GlobalSettings.tsx` at `/settings` (sidebar Tools, "Global settings"), with tabs `?tab=bot|dyes`: `components/SharedSettingsCard.tsx` (warpout and censored words) and `components/DyeCatalogCard.tsx`. Each card saves on its own. `GuildConfig.tsx` is only this guild's settings, split into tabs (`?tab=ranks|activity|bot`: Ranks and attention, Message tiers, Bot = Minecraft version); its header Save covers all three and a dot marks tabs with unsaved edits.
+- Frontend: these live on their own page, `pages/GlobalSettings.tsx` at `/settings` (sidebar Tools, "Global settings"), with tabs `?tab=chat|dyes`: `components/SharedSettingsCard.tsx` (censored words) and `components/DyeCatalogCard.tsx`. Each card saves on its own. `GuildConfig.tsx` is only this guild's settings, split into tabs (`?tab=ranks|activity|bot`: Ranks and attention, Message tiers, Bot = Minecraft version); its header Save covers all three and a dot marks tabs with unsaved edits.
 
 ### `web/routes/member_actions.py`
 - `POST /api/bots/{key}/members/{ign}/excuse` (body `{reason, until}`) and `DELETE` the same path mark/unmark a member as excused (`excused_members`, migration 024; `until` is an optional date up to a year out, expired excuses stop counting automatically). Only members on the roster can be excused. Excuses are DB-only, nothing is sent in game. The members payload carries `excused: {reason, until, by} | null`; guests get it with the reason and author stripped.
@@ -359,31 +368,31 @@ bumble-unified/
 - `GET /api/bots/{key}/level-trend?days=30` (7 to 90) returns one point per UTC day (the guilds' own bot accounts, taken from every `GuildConfig.mc_username`, are excluded; the members payload carries `is_bot` so the Overview's Average level KPI skips them too): the average of each current member's latest `guild_member_level_history` snapshot as of that day, plus how many members contributed (`GuildMembersQueries.get_average_level_trend`). The graph is sparse until a few days of snapshots exist.
 - `GET /api/bots/{key}/activity?hours=24` (`require_auth`) returns hourly peak members-online points from `online_snapshots` (DB only, no IPC). Gaps (bot offline) are simply absent hours.
 
-### `web/routes/bots.py` (historical notes; the routes are now split across `web/routes/{bot_control,guild_data,links,stats_refresh,api_usage}.py`)
+### `web/routes/` (`bot_control`, `guild_data`, `links`, `stats_refresh`, `api_usage`)
 - All routes are prefixed `/api/bots` and proxy to the bot process's IPC API (`BOT_IPC_URL`, default `http://localhost:8081`) using `aiohttp`, falling back to an "offline" shape (or a 503) if the bot process is unreachable.
-- `GET /api/bots` (`require_bot_control`) — per-guild connection status.
+- `GET /api/bots` (`require_auth`) — per-guild connection status.
 - `GET /api/bots/{key}/overview` (`require_auth`) — live member count + recent chat, or an offline placeholder.
 - `GET /api/bots/{key}/members` (`require_auth`) — proxies to `GET /guild/{key}/members` on the bot's IPC (which itself triggers `/guild list`/`/guild online` in-game).
 - `POST /api/bots/{key}/restart` / `POST /api/bots/{key}/stop` (`require_bot_control`) — proxy to the bot's IPC restart/stop endpoints.
 - `POST /api/bots/{key}/members/{ign}/link` / `DELETE .../link` (`require_manage_links`) — link/unlink a `guild_members` row's UUID to a Discord account directly from the panel (no in-game `/link` flow needed).
 - `POST /api/bots/{key}/refresh-stats` / `GET /api/bots/{key}/stats-status` (`require_api_fetch`) — kicks off (and reports progress of) an eager, manual stats refresh for every member of a guild via a local `asyncio.create_task`, independent of the background `MemberRefreshTask` running in the bot process. Deliberately slower (1 req/s) since it's user-triggered and shares the same Hypixel budget.
-- `GET /api/bots/api-usage` (`require_owner`) — combines local `api_calls` counts (`manager.get_api_call_counts()`) with live Hypixel key usage (`fetch_key_info()`).
+- `GET /api/bots/api-usage` (`require_auth`, cached 30s) — combines local `api_calls` counts (`manager.get_api_call_counts()`) with live Hypixel key usage (`fetch_key_info()`).
 - `GET /api/bots/{key}/leaderboard` (`require_auth`) — message-count leaderboard for `lifetime` / `month` / `week`, backed by `manager.get_message_leaderboard()`.
 
 ### `web/routes/users.py`
 - CRUD for the `panel_users` table: list, create, update permissions, delete.
-- All endpoints require admin. Self-demotion and self-deletion are blocked.
+- Listing is open to any signed-in viewer; changes require admin. Self-demotion and self-deletion are blocked.
 
 ### `frontend/src/App.tsx`
 - `AuthProvider` — reads `?token=` from URL on mount (OAuth redirect), stores in `localStorage`, fetches `/api/me`, exposes `{me, loading, logout}` context.
-- `AppRouter` — unauthenticated users see `Login`; authenticated users see everything else nested inside a single `<Protected><AppShell/></Protected>` layout route: `Home` at `/`, `/guilds/:key`, `/guilds/:key/members`, `/guilds/:key/leaderboard`, `/dyes`, `/admin`, and `/users` (admin-only). There is no per-guild layout route anymore — each guild sub-page reads `:key` via `useParams` independently.
+- `AppRouter`: signed-out visitors get `Landing` at `/` (and `Login` at `/login`); signed-in users get everything inside a single `<Protected><AppShell/></Protected>` layout route: `Home` at `/`, `/guilds/:key`, `.../members`, `.../members/:ign`, `.../leaderboard`, `.../config`, `/dyes`, `/settings`, `/admin` and `/users`. Each guild sub-page reads `:key` via `useParams`.
 - `frontend/src/api.ts` centralizes all `fetch()` calls to the backend; `frontend/src/types.ts` holds shared TS types (`Me`, etc.).
 
 ### `frontend/src/theme.tsx` + `components/ThemeToggle.tsx`
 - `ThemeProvider`/`useTheme()` hold `light | dark`, set `data-theme` on `<html>`, and persist to `localStorage.theme`. An inline script in `frontend/index.html` sets the attribute before first paint (initial value: saved choice, else `prefers-color-scheme`), so there is no flash. `ThemeToggle` is the sun/moon icon button used in the sidebar, mobile bar and login page.
 
 ### `frontend/src/components/AppShell.tsx`
-- Pearl layout: fixed left sidebar (wordmark, BK/BU guild switcher with live connected dots, per-guild Overview/Members/Leaderboard, Tools: Dyes and owner/admin-only Admin/Users, a Bot health card, user chip with theme toggle and logout) plus `<main>` rendering the page via `<Outlet/>`. The switcher remembers the last guild in `localStorage.last_guild` so tool pages keep your place. Below 860px the sidebar becomes a slide-in drawer opened from a top bar.
+- Pearl layout: fixed left sidebar (wordmark, BK/BU guild switcher with live connected dots, per-guild Overview/Members/Leaderboard, Tools: Dyes, Global settings, Admin and Users, a Bot health card, user chip with theme toggle and logout) plus `<main>` rendering the page via `<Outlet/>`. The switcher remembers the last guild in `localStorage.last_guild` so tool pages keep your place. Below 860px the sidebar becomes a slide-in drawer opened from a top bar.
 
 ### `frontend/src/components/AreaChart.tsx` (+ `ActivityChart.tsx`, `LevelTrendChart.tsx`)
 - `AreaChart` is the shared SVG area chart (smooth line, gridlines, hover tooltip, draw-in animation). Null slots are gaps, not zeros. `yMode` is `'zero'` for counts or `'fit'` to zoom to the data range. `ActivityChart` (members online per hour, last 24h, `api.guildActivity()`) and `LevelTrendChart` (guild average Skyblock level per day, 30d/90d, `api.levelTrend()`) just build slots and pick a mode.
@@ -409,7 +418,7 @@ bumble-unified/
 - `GuildMember.tsx` - one member's page at `/guilds/:key/members/:ign` (names on the Members page link to it): KPI row (level, Catacombs, slayer XP, messages, last login), three history charts (`components/HistoryChart.tsx`, which starts at the first recorded day), rank progress, Discord link, dyes and a per-boss slayer table, and a Roster history card (joins, leaves, ranks, name changes) with "Joined 3 months ago" under the name.
 - `GuildMembers.tsx` - shows one Messages column in the form `90d / all time` (each number coloured by its own tier; the header's two labels sort separately; `messages_total` comes from the `lifetime` rows in `message_counts`, so it counts since tracking began); rank sits under the player name and the 90-day level change under the level (always labelled 90d; a tooltip says how many days of history actually back it while under 90), an Updated column shows when stats were last refreshed, Discord avatars hide below 1400px wide (with a narrower sidebar) so the table still fits, Discord Edit/Unlink/Link and the Excuse/Kick actions are icon buttons, and the table is built to fit without horizontal scrolling at 1280px wide; for users with `can_manage_members`: an Invite player modal and a per-row Kick button (confirm modal with a reason box, quick-reason chips and a preview of the exact `/guild kick` command) and an Excuse button (reason plus optional end date; excused members get an Excused badge and are skipped by `getAttention`'s inactivity groups, with an Excused filter chip). Sortable member table with filter chips (All/Online/Offline plus any active attention groups), search, link/unlink modal, and manual stats refresh with progress.
 - `GuildLeaderboard.tsx` - a Levels view (fastest climbers over 7/30/90 days, highest level) and a Messages view (all time / month / week).
-- `GlobalSettings.tsx` - settings shared by both guilds (warpout, extra censored words, dye catalog with emoji picker/upload), reached from the sidebar's Tools section.
+- `GlobalSettings.tsx` - settings shared by both guilds (extra censored words, dye catalog with emoji picker/upload), reached from the sidebar's Tools section.
 - `GuildConfig.tsx` - per-guild Config tab: rank requirement inputs (with live validation and a members-per-level-band count) and the Needs attention thresholds, with a preview of how many members the draft would flag. Everyone can view it; inputs are disabled without Manage Config. Each attention field shows its default in its description. Two more cards set the message-count colour tiers for the Members page, one for the last 90 days and one for all time (red/yellow/green/blue/white start at N messages, anything below red is dark red; defaults 10/100/250/500/1000 for 90 days and 50/500/1250/2500/5000 for all time), each with a members-per-tier count.
 - `Admin.tsx` - Hypixel API usage meters (visible to everyone, read-only) and a link to Users.
 - `Users.tsx` - panel users table; visible to everyone, with add/edit/remove only for admins. Hierarchy: owner > admin > everyone else; only the owner can grant or revoke Admin or change an admin/owner (enforced in `web/routes/users.py`). Guests see Discord IDs hidden.
@@ -479,7 +488,7 @@ bot_ipc.py (127.0.0.1:BOT_IPC_PORT, inside the bot process)
     ▲
     │  HTTP + X-IPC-Secret
     │
-web/routes/bots.py  (inside the web/panel process, bot/web_main.py)
+web/routes/*.py     (inside the web/panel process, bot/web_main.py)
     │
     ▼
 frontend/dist (React SPA served by web/app.py)
@@ -500,7 +509,7 @@ frontend/dist (React SPA served by web/app.py)
 4. Sent to `guilds_state['bk'].bot.chat()` and `guilds_state['bu'].bot.chat()` simultaneously
 
 **Request path for the web panel's member list (`GET /api/bots/{key}/members`):**
-1. Panel process (`web/routes/bots.py`) makes an authenticated HTTP call to the bot process's IPC API
+1. Panel process (`web/routes/guild_data.py`) makes an authenticated HTTP call to the bot process's IPC API
 2. `bot_ipc.py`'s `get_guild_members()` sends `/guild list` and `/guild online` in-game, waits 1.5s each, and parses the accumulated `messagestr` lines via `lib/guild_list.py`
 3. Parsed results are written to `guild_members` via `manager.sync_guild_members()`
 4. The merged member list (DB stats + live online status) is returned to the panel
@@ -669,7 +678,7 @@ All cog-level and web-route DB access goes through `from db import manager` and 
 Any slash command that does I/O (DB, Hypixel API, `asyncio.sleep`) must call `await interaction.response.defer()` first, then `await interaction.edit_original_response(embed=embed)` when done. Commands that are instant (mute, unmute, kick) can use `send_message()` directly.
 
 ### Web panel permissions
-Panel permissions are per-flag (`can_control_bots`, `can_fetch_api`, `can_manage_links`) plus `is_admin` (grants everything) and `is_owner` (matches `PANEL_ADMIN_DISCORD_ID`, gates only `/api/bots/api-usage`). New panel endpoints should pick the narrowest matching `require_*` dependency from `web/auth.py` rather than defaulting to `require_admin`.
+Panel permissions are per-flag (`can_control_bots`, `can_fetch_api`, `can_manage_links`) plus `is_admin` (grants everything) and `is_owner` (matches `PANEL_ADMIN_DISCORD_ID`; only the owner can grant Admin or change admins, see `web/routes/users.py`). New panel endpoints should pick the narrowest matching `require_*` dependency from `web/auth.py` rather than defaulting to `require_admin`.
 
 ---
 
@@ -685,7 +694,7 @@ The `chat`, `messagestr`, `spawn` and `end` callbacks run on JSPyBridge's loop t
 `cogs/bridge/connections.py::reload_bridge_cogs(client, config)` removes and re-adds the `connections`, `bridge`, and `message_handler` cogs for that guild key, always immediately after `client.start_mineflayer(account=config.key)` creates a fresh bot object. This re-runs their `__init__`, which creates fresh Mineflayer event bindings against the new bot instance. Old bindings on the dead bot instance are abandoned. If you add new bridge modules, add their reload to `reload_bridge_cogs()`'s suffix list.
 
 ### The bot and web processes are independent
-`web/routes/bots.py` never touches a live `Client` object — it only reaches the bot process via HTTP IPC (`BOT_IPC_URL`/`BOT_IPC_SECRET`) or reads shared PostgreSQL state. If the bot process is down, IPC calls fail and routes fall back to DB-cached/offline data (or a 503) rather than crashing. Don't reintroduce a shared in-process `Client` reference between the two — they are meant to be deployable and restartable independently.
+`web/routes/` never touches a live `Client` object — it only reaches the bot process via HTTP IPC (`BOT_IPC_URL`/`BOT_IPC_SECRET`) or reads shared PostgreSQL state. If the bot process is down, IPC calls fail and routes fall back to DB-cached/offline data (or a 503) rather than crashing. Don't reintroduce a shared in-process `Client` reference between the two — they are meant to be deployable and restartable independently.
 
 ### Guild list race condition
 Both `/bk-guild list`/`/bu-guild list` and `bot_ipc.py`'s `/guild/{key}/members` endpoint send `/guild list` (and `/guild online`) to Minecraft and then sleep before reading the accumulated buffer (`state.guild_list` / `state.guild_online`). If two callers trigger this concurrently, the buffers can interleave. The sleep is a best-effort wait, not a proper lock — don't add more concurrent consumers of these buffers without addressing this.
@@ -703,7 +712,7 @@ Both `/bk-guild list`/`/bu-guild list` and `bot_ipc.py`'s `/guild/{key}/members`
 The JWT encodes `admin`/`bots`/`fetch_api`/`manage_links`/`owner` at the moment of login and is valid for 30 days. If an admin changes a user's permissions in the Users panel, the change takes effect only after that user's token expires and they log in again. There is no token revocation mechanism.
 
 ### Hypixel API budget is shared and tight
-The key is limited to 300 requests/5min. `cogs/tasks/member_refresh.py` reserves ~24 req/min for its continuous background cycle; the panel's manual "refresh stats" button (`web/routes/bots.py::_do_refresh_stats`) deliberately paces itself at 1 request/second to avoid starving both the background loop and live dot-commands. Any new bulk Hypixel-calling feature must budget against this same 300/5min ceiling — check `GET /api/bots/api-usage` before adding one.
+The key is limited to 300 requests/5min. `cogs/tasks/member_refresh.py` reserves ~24 req/min for its continuous background cycle; the panel's manual "refresh stats" button (`web/routes/stats_refresh.py`) deliberately paces itself at 1 request/second to avoid starving both the background loop and live dot-commands. Any new bulk Hypixel-calling feature must budget against this same 300/5min ceiling — check `GET /api/bots/api-usage` before adding one.
 
 ### `.rtca` shard rarity is inferred
 The boost paths in `player/class_average.py` are confirmed against a live profile: class perks are `player_data.perks.<perk>` (a plain level 0-5), and Catacombs Graduate is `attributes.stacks.catacombs_graduate`. That last one is a **shard count, not a level** — the level comes from `ATTRIBUTE_LEVEL_THRESHOLDS`, which differs per shard rarity, and `CATA_GRADUATE_SHARD_RARITY` is set to `epic` on the evidence of one maxed account sitting at exactly 32 shards. If the Scarf shard is actually another rarity, that constant is the only thing to change.
@@ -756,4 +765,4 @@ See `example.env` for the full list. Critical ones:
 | `PANEL_DISCORD_CLIENT_SECRET` | Discord OAuth2 app client secret (`web/auth.py`) |
 | `PANEL_REDIRECT_URI` | OAuth2 redirect URI, e.g. `https://bumble.seazyns.dev/auth/callback` |
 | `PANEL_JWT_SECRET` | Random secret for signing JWTs — keep private |
-| `PANEL_ADMIN_DISCORD_ID` | Discord ID of the panel owner; auto-provisioned as admin on first login, gates `require_owner` |
+| `PANEL_ADMIN_DISCORD_ID` | Discord ID of the panel owner; auto-provisioned as admin on first login |

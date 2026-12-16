@@ -69,23 +69,3 @@ class MessageCountsQueries(BaseQueries):
                 (guild_key, period_type, period_key)
             )
             return cur.fetchall()
-
-    def bulk_increment_message_counts(self, guild_key: str, counts: dict) -> None:
-        """counts is {ign: count}. Used for bulk import. Only increments for IGNs in guild_members."""
-        with self._cursor() as cur:
-            for ign, count in counts.items():
-                cur.execute(
-                    "SELECT uuid, ign::TEXT FROM guild_members WHERE guild_key = %s AND ign = %s",
-                    (guild_key, ign)
-                )
-                row = cur.fetchone()
-                if not row or not row[0]:
-                    continue
-                uuid, canonical_ign = row
-                cur.execute(
-                    "INSERT INTO message_counts (guild_key, uuid, ign, period_type, period_key, count) "
-                    "VALUES (%s, %s, %s, 'lifetime', '', %s) "
-                    "ON CONFLICT (guild_key, uuid, period_type, period_key) WHERE uuid IS NOT NULL AND uuid != '' "
-                    "DO UPDATE SET count = message_counts.count + %s, ign = EXCLUDED.ign",
-                    (guild_key, uuid, canonical_ign, count, count)
-                )

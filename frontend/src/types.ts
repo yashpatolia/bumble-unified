@@ -182,15 +182,7 @@ export interface GuildConfigData {
   updated_at: string | null
 }
 
-export interface WarpoutSettings {
-  guild: string
-  max_queue: number
-  invite_timeout: number
-}
-
 export interface SharedSettings {
-  warpout: WarpoutSettings
-  warpout_defaults: WarpoutSettings
   censor_words: string[]
   guilds: { key: string; name: string }[]
   updated_by: string | null

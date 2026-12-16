@@ -80,6 +80,29 @@ class Player:
         return deep_get(self.__member_data, ["leveling", "highest_pet_score"], default=0)
 
     @property
+    def pests_killed(self) -> int:
+        """Garden pests killed, summed from the bestiary's `pest_<name>_<level>` entries."""
+        kills = deep_get(self.__member_data, ["bestiary", "kills"], default={})
+        return sum(count for mob, count in kills.items() if mob.startswith("pest_"))
+
+    def unique_visitors_served(self) -> int:
+        """Different garden visitors served. A method, not a property: it costs one API call."""
+        if not self.__selected_profile:
+            return 0
+        from db import manager
+        profile_id = self.__selected_profile.get("profile_id")
+        data = request(f"https://api.hypixel.net/v2/skyblock/garden?profile={profile_id}&key={API_KEY}")
+        success = bool(data.get("success"))
+        # A profile that never visited its garden has none to return, which is not an error.
+        no_garden = data.get("cause") == "No result was found"
+        manager.record_api_call("/v2/skyblock/garden", success or no_garden)
+        if no_garden:
+            return 0
+        if not success:
+            raise HypixelAPIError(data.get("cause") or "Hypixel API request failed")
+        return deep_get(data, ["garden", "commission_data", "unique_npcs_served"], default=0)
+
+    @property
     def purse(self) -> int:
         return round(deep_get(self.__member_data, ["currencies", "coin_purse"], 0))
 

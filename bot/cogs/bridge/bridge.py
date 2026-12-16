@@ -11,8 +11,10 @@ from config import GuildConfig
 from db import manager
 from lib import relay_to_other_guilds
 from lib.avatar import mc_avatar_url
+from lib.chat_text import one_line
 from lib.mentions import allowed_mentions_for, resolve_mentions
 from lib.offload import offload
+from lib.presence import presence
 from utils.command_handler import bridge_commands
 from utils.roll_dye import roll_dye
 
@@ -44,9 +46,8 @@ class GuildBridge(commands.Cog):
                     and ":" not in message.lower()
                     and config.mc_username.lower() not in message.lower()
                 ):
-                    embed = discord.Embed(description=message)
-                    embed.colour = discord.Color.green() if message.endswith("joined.") else discord.Color.red()
-                    self.client.bridge.send(embed=embed)
+                    player, action = message.rsplit(" ", 1)
+                    presence.add(self.client.bridge, config.key, player, action == "joined.")
                     return
 
                 logging.debug(f"[MC/{config.short_name}] {username}: {message}")
@@ -134,7 +135,7 @@ class GuildBridge(commands.Cog):
         content = emoji.demojize(message.clean_content)
         content = re.sub(r"<[^:]*(:[^:]+:)\d+>", r"\1", content)
         # ||spoilered|| text stays in Discord and is never sent to Minecraft.
-        content = re.sub(r"\s{2,}", " ", re.sub(r"\|\|.*?\|\|", "", content, flags=re.DOTALL)).strip()
+        content = one_line(re.sub(r"\|\|.*?\|\|", "", content, flags=re.DOTALL))
         if not content and not message.attachments:
             return
         command_check = content
@@ -151,6 +152,7 @@ class GuildBridge(commands.Cog):
 
         if message.attachments:
             content += f" [{len(message.attachments)} img(s)]"
+        content = one_line(content)  # names are user-controlled too
 
         if len(content) > 250:
             embed = discord.Embed(description="Message too long to send!", colour=discord.Color.dark_red())
@@ -173,8 +175,8 @@ class GuildBridge(commands.Cog):
 
         if command_check.startswith((".", "?")):
             run_coroutine_threadsafe(
-                # `ign` is the linked Minecraft name when there is one, so a bare `.lvl` or
-                # `.warpout` from Discord targets the author's account, not their display name.
+                # `ign` is the linked Minecraft name when there is one, so a bare `.lvl` from
+                # Discord targets the author's account, not their display name.
                 bridge_commands(self.client, command_check, ign, "None", chat_state, config=self.config),
                 self._loop,
             )

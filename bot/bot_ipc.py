@@ -298,8 +298,5 @@ def create_ipc_app(client):
             raise HTTPException(status_code=400, detail=f"Discord refused the emoji: {exc.text or exc}")
         return {"id": str(emoji.id), "name": emoji.name, "animated": emoji.animated}
 
-    @app.get("/api-usage", dependencies=[Depends(_verify)])
-    def get_api_usage():
-        return manager.get_api_call_counts()
 
     return app

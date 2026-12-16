@@ -15,15 +15,6 @@ const base = {
   strokeLinejoin: 'round' as const,
 }
 
-export function HomeIcon(p: IconProps) {
-  return (
-    <svg {...base} {...p}>
-      <path d="M3 11.5 12 4l9 7.5" />
-      <path d="M5.5 10v9.5a1 1 0 0 0 1 1H9a1 1 0 0 0 1-1V15a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4.5a1 1 0 0 0 1 1h2.5a1 1 0 0 0 1-1V10" />
-    </svg>
-  )
-}
-
 /** Rounded bot/guild glyph, used for the guild nav groups. */
 export function BotIcon(p: IconProps) {
   return (

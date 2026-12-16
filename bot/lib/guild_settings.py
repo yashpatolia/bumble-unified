@@ -32,7 +32,7 @@ _ACTIVITY_ORDER = ["red", "yellow", "green", "blue", "white"]
 
 _MAX_LEVEL = 10000
 
-# Versions offered on the panel: 26.1 can be in SkyBlock (needed for .warpout); 1.8.9 is the
+# Versions offered on the panel: 26.1 can join SkyBlock; 1.8.9 is the
 # long-stable fallback (config.FALLBACK_VERSION).
 MINECRAFT_VERSIONS = ("26.1", "1.8.9")
 _cache: dict = {}
@@ -110,19 +110,6 @@ def validate_minecraft_version(version) -> str:
     if version not in MINECRAFT_VERSIONS:
         raise ValueError(f"Minecraft version must be one of: {', '.join(MINECRAFT_VERSIONS)}")
     return version
-
-
-def get_activity_tiers(guild_key: str) -> dict:
-    stored = _stored(guild_key).get("activity_tiers", {})
-    return {
-        period: {k: stored.get(period, {}).get(k, d) for k, d in defaults.items()}
-        for period, defaults in ACTIVITY_DEFAULTS.items()
-    }
-
-
-def get_attention_settings(guild_key: str) -> dict:
-    stored = _stored(guild_key)["attention"]
-    return {k: stored.get(k, default) for k, default in ATTENTION_DEFAULTS.items()}
 
 
 def validate_ranks(config, ranks: dict) -> dict:

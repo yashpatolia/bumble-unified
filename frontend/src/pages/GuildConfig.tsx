@@ -13,7 +13,7 @@ type Period = 'd90' | 'total'
 type Tab = 'ranks' | 'activity' | 'bot'
 
 // Everything on this page is this guild's own (header Save). Settings shared by both guilds
-// (warpout, chat, dyes) are on the Global settings page.
+// (chat, dyes) are on the Global settings page.
 const TABS: { id: Tab; label: string }[] = [
   { id: 'ranks', label: 'Ranks and attention' },
   { id: 'activity', label: 'Message tiers' },
@@ -376,7 +376,7 @@ export default function GuildConfig() {
                   </select>
                 </div>
                 <div className="card-sub">
-                  26.1 can enter SkyBlock, which .warpout needs. 1.8.9 is the long-stable fallback the bot also drops to on its own if 26.1 keeps disconnecting.
+                  26.1 can join SkyBlock. 1.8.9 is the long-stable fallback the bot also drops to on its own if 26.1 keeps disconnecting.
                   Takes effect the next time the bot restarts (Overview, Restart). Default from the server's .env: {data.minecraft_version_default}.
                 </div>
               </div>

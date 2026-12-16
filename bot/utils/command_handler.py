@@ -1,5 +1,6 @@
 import logging
 from lib.avatar import mc_avatar_url
+from lib.chat_text import fit_chat
 from lib.dupe_notice import note_command
 from constants import DUNGEON_CLASS_DISPLAY, DUNGEON_CLASS_LETTERS, DUNGEON_CLASSES, DUNGEON_FLOOR_XP
 from lib import condense
@@ -51,7 +52,7 @@ async def bridge_commands(client, message: str, username: str, guild_rank: str,
             ".chim":        _chim,
             ".petscore":    _petscore,
             ".pets":        _petscore,
-            # ".warpout":   _warpout,  # disabled: no longer supported
+            ".ga":          _garden,
         }
 
         handler = command_map.get(parts[0])
@@ -59,12 +60,7 @@ async def bridge_commands(client, message: str, username: str, guild_rank: str,
             return
 
         try:
-            if handler is _warpout:
-                def notify(text):
-                    _send_reply(client, state, webhook, username, text, text, username)
-                result = await _warpout(username, parts, client, notify)
-            else:
-                result = await handler(username, parts, client)
+            result = await handler(username, parts, client)
         except PlayerNotFoundError as e:
             target = str(e) or username
             result = (username, f"Couldn't find a Minecraft account named '{target}'", username)
@@ -94,7 +90,7 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
     try:
         for state_obj in client.guilds_state.values():
             if state_obj.bot:
-                state_obj.bot.chat(f"{chat_prefix} {name}: {mc_response}")
+                state_obj.bot.chat(fit_chat(f"{chat_prefix} {name}: {mc_response}"))
         webhook.send(discord_response, username=name, avatar_url=mc_avatar_url(raw_username))
     except Exception as e:
         logging.exception(e)
@@ -102,10 +98,10 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
 
 async def _help(username: str, parts: list, client):
     mc_commands = " ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore"
+        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc", ".rtca", ".slayer", ".slayerxp", ".pb", ".mp", ".bank", ".chim", ".petscore", ".ga"
     ])
     discord_commands = " | ".join([
-        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore"
+        ".lvl", ".hlvl", ".nw", ".sacks", ".cata", ".rtc [level]", ".rtca [floor]", ".slayer", ".slayerxp <type>", ".pb (f/m)(1-7)", ".mp", ".bank", ".chim <mf>", ".petscore", ".ga"
     ])
     return username, mc_commands, discord_commands, username
 
@@ -333,7 +329,11 @@ async def _petscore(username: str, parts: list, client):
     return f"{player.username}{player.gamemode}", f"Pet Score - {player.pet_score}", username
 
 
-async def _warpout(username: str, parts: list, client, notify):
-    from utils.warpout import warpout
-    ign = parts[1] if len(parts) > 1 else username
-    return username, await warpout(client, ign, notify), username
+async def _garden(username: str, parts: list, client):
+    username = parts[1] if len(parts) > 1 else username
+    player = skyblock.Player(username=username)
+    return (
+        f"{player.username}{player.gamemode}",
+        f"Pests Killed - {player.pests_killed:,} | Unique Visitors Served - {player.unique_visitors_served():,}",
+        username,
+    )

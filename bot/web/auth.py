@@ -136,12 +136,6 @@ def require_manage_config(request: Request) -> dict:
     return claims
 
 
-def require_owner(request: Request) -> dict:
-    claims = require_auth(request)
-    if not claims.get("owner"):
-        raise HTTPException(status_code=403, detail="Owner access required")
-    return claims
-
 
 async def exchange_code(code: str) -> dict:
     """Exchange a Discord OAuth2 authorization code for the user's Discord profile."""

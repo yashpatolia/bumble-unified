@@ -3,10 +3,10 @@ import { useAuth } from '../App'
 import { DyeCatalogCard } from '../components/DyeCatalogCard'
 import { SharedSettingsCard } from '../components/SharedSettingsCard'
 
-type Tab = 'bot' | 'dyes'
+type Tab = 'chat' | 'dyes'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'bot', label: 'Warpout and chat' },
+  { id: 'chat', label: 'Chat filter' },
   { id: 'dyes', label: 'Dyes' },
 ]
 
@@ -16,7 +16,7 @@ export default function GlobalSettings() {
   const { me } = useAuth()
   const canEdit = !!(me?.can_manage_config || me?.is_admin || me?.is_owner)
   const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.some(t => t.id === params.get('tab')) ? params.get('tab') as Tab : 'bot'
+  const tab: Tab = TABS.some(t => t.id === params.get('tab')) ? params.get('tab') as Tab : 'chat'
 
   return (
     <div>
@@ -41,7 +41,7 @@ export default function GlobalSettings() {
         ))}
       </div>
 
-      {tab === 'bot' && <SharedSettingsCard canEdit={canEdit} />}
+      {tab === 'chat' && <SharedSettingsCard canEdit={canEdit} />}
       {tab === 'dyes' && (
         <>
           <p className="card-sub" style={{ marginBottom: 12 }}>Each dye change saves straight away.</p>

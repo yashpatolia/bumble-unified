@@ -58,15 +58,6 @@ class GuildState:
     # FALLBACK_VERSION if a modern version keeps disconnecting (connections.py).
     version: str = VERSION
     recent_disconnects: deque = field(default_factory=lambda: deque(maxlen=10))
-    # (predicate, future) pairs resolved by message_handler.py; see lib/chat_wait.py.
-    chat_waiters: list = field(default_factory=list)
-    # .warpout runs one at a time: the lock is held for a whole invite/warp/disband, and
-    # asyncio.Lock wakes waiters in order, so it doubles as the queue. warpout_queue holds the
-    # lowercased IGNs waiting or running, for queue positions and duplicate checks.
-    warpout_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    warpout_queue: list = field(default_factory=list)
-    last_warpout_command: float = 0.0  # time.monotonic() of the last warpout command (utils/warpout.py)
-    warpout_party_empty: bool = False  # True after a confirmed /p disband, until the next invite
 
 
 class Client(commands.Bot):

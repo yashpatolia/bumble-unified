@@ -1,4 +1,4 @@
-import type { BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, WarpoutSettings, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
+import type { BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
 
 function token(): string | null {
   return localStorage.getItem('token')
@@ -87,7 +87,7 @@ export const api = {
   memberDetail: (key: string, ign: string) => req<MemberDetail>(`/api/bots/${key}/members/${encodeURIComponent(ign)}`),
   discordRoles: () => req<{ roles: DiscordRole[]; offline?: boolean }>('/api/settings/discord-roles'),
   sharedSettings: () => req<SharedSettings>('/api/settings'),
-  saveSharedSettings: (data: { warpout?: WarpoutSettings; censor_words?: string[] }) =>
+  saveSharedSettings: (data: { censor_words?: string[] }) =>
     req<SharedSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(data) }),
 
   dyeCatalog: () => req<DyeCatalog>('/api/dyes/catalog'),
