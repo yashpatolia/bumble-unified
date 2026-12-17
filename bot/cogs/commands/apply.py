@@ -45,6 +45,45 @@ def _stats_embed(config, player: skyblock.Player, level: float) -> discord.Embed
     return embed
 
 
+class AcceptButton(discord.ui.DynamicItem[discord.ui.Button], template=r"apply:accept:(?P<key>[a-z]+):(?P<ign>\w{1,16})"):
+    """Staff-only button on the stats embed that sends the guild invite in game. The guild and IGN
+    live in the custom_id, so it keeps working after a bot restart."""
+
+    def __init__(self, key: str, ign: str):
+        self.key, self.ign = key, ign
+        super().__init__(discord.ui.Button(
+            label="Accept and invite", style=discord.ButtonStyle.success, custom_id=f"apply:accept:{key}:{ign}",
+        ))
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(match["key"], match["ign"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        config = GUILD_CONFIGS.get(self.key)
+        if config is None or not any(r.id == config.staff_role_id for r in getattr(interaction.user, "roles", [])):
+            await interaction.response.send_message("Only staff can accept applications.", ephemeral=True)
+            return
+        state = interaction.client.guilds_state[self.key]
+        if not state.connected:
+            await interaction.response.send_message(
+                f"The {config.short_name} bot is offline, try again once it is back.", ephemeral=True)
+            return
+        await interaction.response.defer()
+        state.guild_invite = None
+        state.bot.chat(f"/guild invite {self.ign}")
+        await asyncio.sleep(0.75)
+        reply = state.guild_invite or "No response received."
+        state.guild_invite = None
+        self.item.disabled = True
+        self.item.label = "Invite sent"
+        await interaction.edit_original_response(view=self.view)
+        await interaction.followup.send(embed=discord.Embed(
+            colour=discord.Colour.teal(),
+            description=f"{interaction.user.mention} accepted **{self.ign}** for {config.short_name}\n{reply}",
+        ))
+
+
 class Apply(commands.Cog):
     def __init__(self, client):
         self.client = client
@@ -94,8 +133,10 @@ class Apply(commands.Cog):
         await channel.send(
             f"{staff_role.mention} New application from **{player.username}** (Level: {skyblock_level:.2f})",
             embed=_stats_embed(config, player, skyblock_level),
+            view=discord.ui.View(timeout=None).add_item(AcceptButton(config.key, player.username)),
         )
 
 
 async def setup(client):
+    client.add_dynamic_items(AcceptButton)
     await client.add_cog(Apply(client))

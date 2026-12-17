@@ -8,7 +8,7 @@ import threading
 
 import discord
 
-WINDOW_SECONDS = 10
+WINDOW_SECONDS = 15
 
 
 class PresenceBatcher:
@@ -37,11 +37,15 @@ class PresenceBatcher:
         left = [player for (_, player), is_join in pending.items() if not is_join]
         if not joined and not left:
             return
+        # Circles only disambiguate a mixed message; a single-kind one is already colour coded.
+        mixed = bool(joined and left)
         parts = []
         if joined:
-            parts.append("\N{LARGE GREEN CIRCLE} " + discord.utils.escape_markdown(", ".join(joined)))
+            parts.append(("\N{LARGE GREEN CIRCLE} " if mixed else "")
+                         + discord.utils.escape_markdown(", ".join(joined)))
         if left:
-            parts.append("\N{LARGE RED CIRCLE} " + discord.utils.escape_markdown(", ".join(left)))
+            parts.append(("\N{LARGE RED CIRCLE} " if mixed else "")
+                         + discord.utils.escape_markdown(", ".join(left)))
         colour = (discord.Color.green() if not left else
                   discord.Color.red() if not joined else discord.Color.light_grey())
         try:

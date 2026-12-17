@@ -126,9 +126,3 @@ class DyesQueries(BaseQueries):
             cur.execute("SELECT emoji_id FROM dyes WHERE dye_id = %s", (dye_id,))
             row = cur.fetchone()
         return row[0] if row else None
-
-    def reset_all_dye_rolls(self) -> int:
-        """Delete every player's dye-unlock records. Returns the number of rows removed."""
-        with self._cursor() as cur:
-            cur.execute("DELETE FROM users_dyes")
-            return cur.rowcount

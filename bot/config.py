@@ -45,7 +45,6 @@ OFFICER_CHANNEL_ID = int(os.getenv("OFFICER_CHANNEL_ID"))
 BK_STAFF_ROLE = int(os.getenv("BK_STAFF_ROLE_ID"))
 BU_STAFF_ROLE = int(os.getenv("BU_STAFF_ROLE_ID"))
 BOT_ROLE = int(os.getenv("BOT_ROLE_ID"))
-OWNER_ID = int(os.getenv("OWNER_ID"))
 EXEC_ROLE = int(os.getenv("EXEC_ROLE_ID"))
 
 # BK rank level requirements
