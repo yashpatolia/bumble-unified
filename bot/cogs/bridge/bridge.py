@@ -10,6 +10,7 @@ from javascript import On
 from config import GuildConfig
 from db import manager
 from lib import relay_to_other_guilds
+from lib.censor import is_filtered
 from lib.avatar import mc_avatar_url
 from lib.chat_text import one_line
 from lib.mentions import allowed_mentions_for, resolve_mentions
@@ -97,9 +98,11 @@ class GuildBridge(commands.Cog):
 
                 roll_dye(sender, self.client)
 
-                # Relay to all other guild bots
-                relay_state = "/oc" if chat_type == "Officer" else "/gc"
-                relay_to_other_guilds(self.client, config, f"{relay_state} [{config.short_name}] {sender}: {msg_text}")
+                # Relay to all other guild bots, unless the chat filter blocks it (Discord already has
+                # it). Checked before "@" is stripped, so look-alikes such as a@s are still seen.
+                if not is_filtered(match.group("message")):
+                    relay_state = "/oc" if chat_type == "Officer" else "/gc"
+                    relay_to_other_guilds(self.client, config, f"{relay_state} [{config.short_name}] {sender}: {msg_text}")
 
                 if msg_text.startswith((".", "?")):
                     run_coroutine_threadsafe(

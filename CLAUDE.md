@@ -141,7 +141,7 @@ bumble-unified/
     │   ├── guild_settings.py # per-guild panel settings: rank requirements, attention thresholds, activity tiers, Minecraft version; 20s cache
     │   ├── shared_settings.py # shared panel settings: extra censored words; 20s cache
     │   ├── avatar.py         # mc_avatar_url(): player head image for webhook messages
-    │   ├── censor.py         # censor(): masks words in the panel chat feed
+    │   ├── censor.py         # censor()/is_filtered(): the chat filter (panel masking, cross-guild relay blocking)
     │   ├── dupe_notice.py    # collapses Hypixel's duplicate-message notices
     │   ├── relay.py          # relay_to_other_guilds()
     │   ├── chat_text.py      # one_line()/fit_chat(): outgoing Minecraft chat is one line, at most 256 characters
@@ -268,7 +268,7 @@ bumble-unified/
 
 ### `cogs/bridge/bridge.py`
 - `GuildBridge` is instantiated once per guild by its `setup()`. Each instance registers a Mineflayer `On(state.bot, "chat")` handler scoped to that guild's bot.
-- **MC → Discord**: parses rank/player/message from guild chat, sends to the shared bridge or officer webhook, logs to `message_logs`, appends to `state.recent_chat` (guild chat only), increments the sender's message count via `manager.increment_message_count`, then relays to all *other* guild bots with a `[BK]`/`[BU]` prefix.
+- **MC → Discord**: parses rank/player/message from guild chat, sends to the shared bridge or officer webhook, logs to `message_logs`, appends to `state.recent_chat` (guild chat only), increments the sender's message count via `manager.increment_message_count`, then relays to all *other* guild bots with a `[BK]`/`[BU]` prefix, unless `lib/censor.py::is_filtered()` matches (the message still reaches Discord; guild and officer chat alike).
 - **Discord → MC**: only active when `config.bridge_channel_id` is not `None` (currently only BK). Resolves the author's IGN from DB, formats the message (handling replies), sends to every guild bot, and increments the message count for the resolved guild.
 - **Online/offline notices**: `lib/presence.py` holds `joined.`/`left.` lines for 15s and posts one embed (green names joined, red left). A join and leave by the same player inside the window cancel out. Pending notices are lost on a restart.
 - **Outgoing chat**: Discord messages are collapsed to one line (and rejected if over 250 characters); the cross-guild relay and command replies go through `lib/chat_text.py::fit_chat()`, which truncates at 256.
@@ -363,7 +363,7 @@ bumble-unified/
 - `POST /api/bots/{key}/members/{ign}/kick` (body `{reason}`; the reason is passed straight into `/guild kick <ign> <reason>`, defaulting to "Removed via panel") and `POST /api/bots/{key}/invite` (body `{ign}`), both `require_manage_members`. They forward to the bot process's IPC (`ipc_post_json` in `web/ipc_client.py`, which keeps the bot's error text), so the in-game command runs in the bot process. The `can_manage_members` column came from migration 021; the Users page exposes it as "Kick and Invite".
 
 ### `web/routes/guild_data.py` (activity graph route)
-- `GET /api/bots/{key}/overview` censors `recent_chat` messages with `lib/censor.py::censor()` (whole-word match with leetspeak/stretched-letter tolerance; the bot's `recent_chat` deque and the Discord bridge stay uncensored). Extend the list on the Config page (shared settings) or in `_BASE_WORDS`.
+- `GET /api/bots/{key}/overview` censors `recent_chat` messages with `lib/censor.py::censor()` (whole-word match with leetspeak/stretched-letter tolerance; the bot's `recent_chat` deque and the Discord bridge stay uncensored, but the in-game cross-guild relay drops filtered messages). Extend the list on the Config page (shared settings) or in `_BASE_WORDS`.
 - `GET /api/bots/{key}/level-leaderboard?days=7|30|90` returns the top 50 by level and the top 50 climbers (levels gained over the window, using `get_level_gains`; `days_covered` says how much history actually backs a gain while under the window).
 - `GET /api/bots/{key}/members/{ign}` (`require_auth`) is the member page's payload: roster row, Discord link, rank and next rank, messages (90 days and all time), dyes owned, excused, `history` (daily level, Catacombs XP and level, per-boss and total slayer XP, up to 90 days), `events` (roster history across every guild, newest first), `joined_at` and `tracked_since`. Guests get no Discord ID or excuse notes.
 - `GET /api/bots/{key}/level-trend?days=30` (7 to 90) returns one point per UTC day (the guilds' own bot accounts, taken from every `GuildConfig.mc_username`, are excluded; the members payload carries `is_bot` so the Overview's Average level KPI skips them too): the average of each current member's latest `guild_member_level_history` snapshot as of that day, plus how many members contributed (`GuildMembersQueries.get_average_level_trend`). The graph is sparse until a few days of snapshots exist.
