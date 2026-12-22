@@ -1,12 +1,14 @@
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { DyeCatalogCard } from '../components/DyeCatalogCard'
+import { MutedRoleCard } from '../components/MutedRoleCard'
 import { SharedSettingsCard } from '../components/SharedSettingsCard'
 
-type Tab = 'chat' | 'dyes'
+type Tab = 'chat' | 'mutes' | 'dyes'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'chat', label: 'Chat filter' },
+  { id: 'mutes', label: 'Mutes' },
   { id: 'dyes', label: 'Dyes' },
 ]
 
@@ -42,6 +44,7 @@ export default function GlobalSettings() {
       </div>
 
       {tab === 'chat' && <SharedSettingsCard canEdit={canEdit} />}
+      {tab === 'mutes' && <MutedRoleCard canEdit={canEdit} />}
       {tab === 'dyes' && (
         <>
           <p className="card-sub" style={{ marginBottom: 12 }}>Each dye change saves straight away.</p>

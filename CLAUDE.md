@@ -14,6 +14,7 @@ Bumble is a Discord bot that acts as a bridge between two Hypixel Skyblock Minec
 - Exposes Discord slash commands for staff to manage guild members (invite, kick, mute, promote, demote)
 - Continuously refreshes guild member Skyblock stats in the background and auto-promotes/demotes members by level
 - Tracks armor dye drops per player and assigns Discord color roles
+- Gives guild-muted members a Discord "Muted" role for the length of their mute
 - Links Discord accounts to Minecraft UUIDs via Hypixel social media verification
 - Manages guild application ticket channels
 - Exposes a web panel (React + FastAPI) for bot control, guild member/leaderboard browsing and settings
@@ -131,6 +132,7 @@ bumble-unified/
     │   │   ├── message_counts.py # MessageCountsQueries: per-player message counts/leaderboard (`message_counts`)
     │   │   ├── settings.py     # SettingsQueries: shared panel settings, one JSON value per key (`bot_settings`)
     │   │   ├── member_events.py# MemberEventsQueries: roster history for the member page (`member_events`)
+    │   │   ├── mutes.py        # MutesQueries: guild mutes and the role handed out for them (`guild_mutes`)
     │   │   ├── excused.py      # ExcusedQueries - officer-excused members skipped by inactivity warnings (`excused_members`)
     │   │   ├── guild_config.py # GuildConfigQueries - panel-editable rank requirements and attention thresholds (`guild_config`)
     │   │   └── activity.py     # ActivityQueries - online-member snapshots for the panel's activity graph (`online_snapshots`)
@@ -142,6 +144,7 @@ bumble-unified/
     │   ├── shared_settings.py # shared panel settings: extra censored words; 20s cache
     │   ├── avatar.py         # mc_avatar_url(): player head image for webhook messages
     │   ├── censor.py         # censor()/is_filtered(): the chat filter (panel masking, cross-guild relay blocking)
+    │   ├── mutes.py          # guild mute -> Discord "Muted" role: parsing, Hypixel mutedTill recovery, role sync
     │   ├── dupe_notice.py    # collapses Hypixel's duplicate-message notices
     │   ├── relay.py          # relay_to_other_guilds()
     │   ├── chat_text.py      # one_line()/fit_chat(): outgoing Minecraft chat is one line, at most 256 characters
@@ -213,6 +216,7 @@ bumble-unified/
         │
         └── tasks/
             ├── bridge_watchdog.py # every 30s probes each Mineflayer bot; exits the process (pm2 restarts it) if the Python<->Node bridge stays wedged
+            ├── mute_sync.py  # MuteSyncTask: every 30s brings the Muted role in line with `guild_mutes`
             ├── online_snapshot.py # OnlineSnapshotTask - every 10 min records how many members are online per guild
             └── member_refresh.py # MemberRefreshTask — background loop that continuously refreshes one member's
                                    # stats at a time and auto-ranks them (see "Background member refresh" below)
@@ -307,6 +311,11 @@ bumble-unified/
 - `sync_member_roles(client, uuid)` gives a Discord-linked guild member two roles: the one for their current rank, and the guild role ("Bumble University") that marks them as being in the guild. It removes every other rank or guild role, so a demotion swaps the rank role and moving between BK and BU swaps both. A rank's role is the one named exactly like the Hypixel rank ("Sweaty Bee"), the guild role the one named like `GuildConfig.display_name`, unless the guild's Config page picks another (`guild_config.rank_roles` migration 027 and `member_role` migration 028, `lib/guild_settings.py::get_rank_roles`/`get_member_role`). Only those roles are ever touched, and one with no matching role is skipped. The Config dropdowns list only roles the bot can assign. Needs Manage Roles and the bot's role above the rank roles; failures are logged, never raised.
 - Triggered by `/link`, `/staff link`, the panel's link route (via IPC `POST /sync-roles {uuid}`), `message_handler.py` on a promoted/demoted line, the refresh loop, and saving rank roles on the Config page (IPC `POST /sync-roles {guild_key}` runs the whole guild in the background). IPC `GET /roles` lists the server's roles for the pickers.
 
+### `lib/mutes.py`
+- A guild mute gives the member's linked Discord account the muted role (Global settings, Mutes tab; `bot_settings` key `muted_role`, default `1584685023477633214`, empty turns it off) until it expires or they are unmuted. State lives in `guild_mutes` (migration 032: expiry, plus the `discord_id`/`role_id` actually handed out), so restarts, relinks and role setting changes are all handled.
+- Sources: the "X has muted Y for 1d" / "X has unmuted Y" system lines (regexes anchored to the whole line so a quoted message cannot grant the role; the guild-wide chat mute is ignored), and the Hypixel guild API's per-member `mutedTill` on every connect (`connections.py`), which recovers mutes made while the bot was offline. An API answer without a future `mutedTill` ends a stored mute only if the row is over 5 minutes old.
+- `sync_mute_roles()` runs on each mute line and every 30s (`cogs/tasks/mute_sync.py`). An unmute just expires the row; the row is deleted only once the role is off, so a failed removal is retried. Muted in both guilds keeps the role until both end. An unlinked member gets the role if they link while still muted. The bot needs Manage Roles and a role above the muted role.
+
 ### `cogs/commands/apply.py`
 - `/apply` reads the applicant's profile off the event loop (`asyncio.to_thread`), answers an unknown IGN or Hypixel error without creating a ticket, and posts an embed in the new ticket: Skyblock level, Catacombs level, slayer levels, which rank they would hold against the guild's live requirements (`get_rank_requirements`), how far the next rank is, and a footer if they are already on a roster. The embed carries an "Accept and invite" button (`AcceptButton`, a `DynamicItem` whose custom_id holds the guild key and IGN, so it survives restarts): staff of that guild click it to send `/guild invite <ign>` from that guild's bot and post the result in the ticket.
 
@@ -356,7 +365,7 @@ bumble-unified/
 - `GET /api/settings` (`require_auth`) / `PUT` (`require_manage_config`): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `censor` (`words`, extra words `lib/censor.py` masks in the panel chat feed on top of `_BASE_WORDS`; this replaced the `CHAT_CENSOR_WORDS` env var). Read through a 20s cache in both processes.
 - `GET /api/dyes/catalog` (`require_auth`), `PUT /api/dyes/catalog/{dye_id}` (add or update) and `DELETE` (removes the dye and every player's unlock of it), both `require_manage_config`. Each dye has `weight` (percent chance per guild chat message; all weights together may not exceed 100), `hex`, and `role_id`/`emoji_id` (both optional; the panel shows the emoji image from Discord's CDN; migration 025, seeded from the old `DYE_ROLES`/`DYE_EMOJIS` constants), read by `/dyes` via `manager.get_dye_roles()`/`get_dye_emoji()`.
 - The emoji is picked on the Dyes tab from the bot's own Discord emojis (`GET /api/dyes/emojis`, proxied to the bot's IPC, so an offline bot falls back to a plain ID box) or uploaded there (`POST /api/dyes/emojis`, `require_manage_config`: PNG/JPG/GIF up to 256 KB, name from the dye id, created as an application emoji by `bot_ipc.py`). The panel renders emojis from Discord's CDN by id. A dye whose saved emoji id is no longer among the bot's emojis shows "Not found" in the catalog, with a one-click "Use" when an emoji named after the dye exists.
-- Frontend: these live on their own page, `pages/GlobalSettings.tsx` at `/settings` (sidebar Tools, "Global settings"), with tabs `?tab=chat|dyes`: `components/SharedSettingsCard.tsx` (censored words) and `components/DyeCatalogCard.tsx`. Each card saves on its own. `GuildConfig.tsx` is only this guild's settings, split into tabs (`?tab=ranks|activity|bot`: Ranks and attention, Message tiers, Bot = Minecraft version); its header Save covers all three and a dot marks tabs with unsaved edits.
+- Frontend: these live on their own page, `pages/GlobalSettings.tsx` at `/settings` (sidebar Tools, "Global settings"), with tabs `?tab=chat|mutes|dyes`: `components/SharedSettingsCard.tsx` (censored words), `components/MutedRoleCard.tsx` (muted role dropdown) and `components/DyeCatalogCard.tsx`. Each card saves on its own. `GuildConfig.tsx` is only this guild's settings, split into tabs (`?tab=ranks|activity|bot`: Ranks and attention, Message tiers, Bot = Minecraft version); its header Save covers all three and a dot marks tabs with unsaved edits.
 
 ### `web/routes/member_actions.py`
 - `POST /api/bots/{key}/members/{ign}/excuse` (body `{reason, until}`) and `DELETE` the same path mark/unmark a member as excused (`excused_members`, migration 024; `until` is an optional date up to a year out, expired excuses stop counting automatically). Only members on the roster can be excused. Excuses are DB-only, nothing is sent in game. The members payload carries `excused: {reason, until, by} | null`; guests get it with the reason and author stripped.
@@ -419,7 +428,7 @@ bumble-unified/
 - `GuildMember.tsx` - one member's page at `/guilds/:key/members/:ign` (names on the Members page link to it): KPI row (level, Catacombs, slayer XP, messages, last login), three history charts (`components/HistoryChart.tsx`, which starts at the first recorded day), rank progress, Discord link, dyes and a per-boss slayer table, and a Roster history card (joins, leaves, ranks, name changes) with "Joined 3 months ago" under the name.
 - `GuildMembers.tsx` - shows one Messages column in the form `90d / all time` (each number coloured by its own tier; the header's two labels sort separately; `messages_total` comes from the `lifetime` rows in `message_counts`, so it counts since tracking began); rank sits under the player name and the 90-day level change under the level (always labelled 90d; a tooltip says how many days of history actually back it while under 90), an Updated column shows when stats were last refreshed, Discord avatars hide below 1400px wide (with a narrower sidebar) so the table still fits, Discord Edit/Unlink/Link and the Excuse/Kick actions are icon buttons, and the table is built to fit without horizontal scrolling at 1280px wide; for users with `can_manage_members`: an Invite player modal and a per-row Kick button (confirm modal with a reason box, quick-reason chips and a preview of the exact `/guild kick` command) and an Excuse button (reason plus optional end date; excused members get an Excused badge and are skipped by `getAttention`'s inactivity groups, with an Excused filter chip). Sortable member table with filter chips (All/Online/Offline plus any active attention groups), search, link/unlink modal, and manual stats refresh with progress.
 - `GuildLeaderboard.tsx` - a Levels view (fastest climbers over 7/30/90 days, highest level) and a Messages view (all time / month / week).
-- `GlobalSettings.tsx` - settings shared by both guilds (extra censored words, dye catalog with emoji picker/upload), reached from the sidebar's Tools section.
+- `GlobalSettings.tsx` - settings shared by both guilds (extra censored words, muted role, dye catalog with emoji picker/upload), reached from the sidebar's Tools section.
 - `GuildConfig.tsx` - per-guild Config tab: rank requirement inputs (with live validation and a members-per-level-band count) and the Needs attention thresholds, with a preview of how many members the draft would flag. Everyone can view it; inputs are disabled without Manage Config. Each attention field shows its default in its description. Two more cards set the message-count colour tiers for the Members page, one for the last 90 days and one for all time (red/yellow/green/blue/white start at N messages, anything below red is dark red; defaults 10/100/250/500/1000 for 90 days and 50/500/1250/2500/5000 for all time), each with a members-per-tier count.
 - `Admin.tsx` - Hypixel API usage meters (visible to everyone, read-only) and a link to Users.
 - `Users.tsx` - panel users table; visible to everyone, with add/edit/remove only for admins. Hierarchy: owner > admin > everyone else; only the owner can grant or revoke Admin or change an admin/owner (enforced in `web/routes/users.py`). Guests see Discord IDs hidden.
@@ -631,6 +640,17 @@ api_calls (
     called_at  TIMESTAMPTZ,
     endpoint   TEXT,
     success    BOOLEAN
+);
+
+guild_mutes (
+    guild_key   TEXT,
+    ign         CITEXT,
+    uuid        TEXT,
+    expires_at  TIMESTAMPTZ,           -- an unmute sets this to now; the row is deleted once the role is off
+    discord_id  BIGINT,                -- who was given the role, and which one
+    role_id     BIGINT,
+    updated_at  TIMESTAMPTZ,
+    PRIMARY KEY (guild_key, ign)
 );
 
 online_snapshots (

@@ -11,6 +11,7 @@ from db import manager
 CACHE_SECONDS = 20
 
 CENSOR_DEFAULTS = {"words": []}  # extra words on top of lib/censor.py's built-in list
+MUTED_ROLE_DEFAULT = "1584685023477633214"  # Discord role for guild-muted members
 
 _WORD_RE = re.compile(r"^[a-z0-9]{2,30}$")
 _cache: dict = {}
@@ -32,6 +33,19 @@ def invalidate(key: str) -> None:
 
 def get_censor_words() -> list[str]:
     return list(_stored("censor").get("words", CENSOR_DEFAULTS["words"]))
+
+
+def get_muted_role():
+    """The Discord role id given to guild-muted members, or None if turned off on the panel."""
+    role_id = _stored("muted_role").get("role_id", MUTED_ROLE_DEFAULT)
+    return int(role_id) if role_id else None
+
+
+def validate_muted_role(raw) -> dict:
+    raw = str(raw).strip()
+    if raw and not (raw.isdigit() and 17 <= len(raw) <= 20):
+        raise ValueError("The muted role must be a Discord role ID (17-20 digits)")
+    return {"role_id": raw}
 
 
 def validate_censor(words) -> dict:

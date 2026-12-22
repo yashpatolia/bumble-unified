@@ -10,6 +10,7 @@ from javascript import Once, On
 from config import GuildConfig, API_KEY, FALLBACK_VERSION
 from db import manager
 from lib.get_username import get_username
+from lib.mutes import sync_from_api as sync_mutes_from_api
 from lib.offload import offload
 
 
@@ -34,6 +35,7 @@ def _sync_guild_members_from_api(config: GuildConfig) -> None:
             return
         raw_members = data["guild"].get("members", [])
         members = []
+        mutes = []
         # The roster's own name wins over the name cache, which never refreshes and would
         # otherwise turn a renamed member back into their old name on every reconnect.
         roster_names = {u.replace("-", ""): i for i, u in manager.get_guild_members_with_uuid(config.key) if u}
@@ -45,9 +47,11 @@ def _sync_guild_members_from_api(config: GuildConfig) -> None:
             ign = roster_names.get(uuid.replace("-", "")) or get_username(uuid)
             if ign:
                 members.append({"ign": ign, "uuid": uuid, "rank": rank})
+                mutes.append((ign, uuid, m.get("mutedTill")))
         if members:
             manager.sync_guild_members(config.key, members)
             logging.info(f"[{config.short_name}] Synced {len(members)} members from Hypixel API")
+        sync_mutes_from_api(config.key, mutes)
     except Exception as e:
         logging.error(f"[{config.short_name}] Hypixel guild sync failed: {e}")
 
