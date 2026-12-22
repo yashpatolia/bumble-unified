@@ -1,7 +1,7 @@
 import re
 
 # The chat filter: words masked in chat shown on the web panel, and messages containing one are
-# not relayed in game to the other guild. Whole words only (so "class" or
+# not relayed in game to the other guild or sent from Discord to Minecraft. Whole words only (so "class" or
 # "Scunthorpe" are untouched), tolerant of simple obfuscation: leetspeak
 # (f@ck, sh1t), stretched letters (fuuuck) and common suffixes (fucking, bitches).
 # Add more from the panel's Config page (lib/shared_settings.py, "censor").

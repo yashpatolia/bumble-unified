@@ -64,7 +64,7 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
           <textarea id="censor-words" className="form-input" rows={2} style={{ width: '100%', marginTop: 8, resize: 'vertical' }}
             value={words} disabled={!canEdit} placeholder="word1, word2"
             onChange={e => { setWords(e.target.value); setSaved(false) }} />
-          <div className="card-sub">Added to the built-in list. Matches are masked in the panel's guild chat, and in-game messages containing one are not relayed to the other guild (they still show in Discord). Comma or space separated.</div>
+          <div className="card-sub">Added to the built-in list. Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Comma or space separated.</div>
         </div>
       </div>
       {(error || saveError) && <p className="error-text" style={{ padding: '0 20px 14px' }}>{saveError ?? error}</p>}

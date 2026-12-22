@@ -162,10 +162,11 @@ class GuildBridge(commands.Cog):
             webhook.send(embed=embed)
             return
 
-        # Send to all guild bots
-        for state in self.client.guilds_state.values():
-            if state.bot:
-                state.bot.chat(f"/{chat_state} {content}")
+        # Send to all guild bots, unless the chat filter blocks it (it stays in Discord)
+        if not is_filtered(command_check):
+            for state in self.client.guilds_state.values():
+                if state.bot:
+                    state.bot.chat(f"/{chat_state} {content}")
 
         if resolved_ign:
             try:
