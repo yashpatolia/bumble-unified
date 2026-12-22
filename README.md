@@ -51,6 +51,8 @@ Networth and sack values come from [skyhelper-networth](https://www.npmjs.com/pa
 | `/user`, `/staff link` | Staff | Look up or force-link an account |
 | `/admin`, `/bk-exec`, `/bu-exec` | Exec | Manage dyes, run raw Minecraft commands |
 
+The Exec role can also use every Staff command for both guilds.
+
 ### Armor dyes
 Every guild chat message has a small chance to drop a dye. Each player's collection is tracked, new drops are announced in-game and on Discord, and collected dyes unlock Discord colour roles.
 

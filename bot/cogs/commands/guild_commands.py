@@ -15,7 +15,7 @@ import re
 import discord
 from discord.ext import commands
 from discord import app_commands
-from config import BK_STAFF_ROLE, BU_STAFF_ROLE
+from config import BK_STAFF_ROLE, BU_STAFF_ROLE, EXEC_ROLE
 from lib.guild_list import parse_guild_list, parse_online_igns
 
 _TOTAL_RE = re.compile(r"Total Members:\s*(\d+)")
@@ -168,43 +168,43 @@ class BKGuild(commands.GroupCog, name="bk-guild"):
 
     @app_commands.command(name="mute", description="Mute a BK guild member")
     @app_commands.describe(ign="Player IGN", time="Duration (e.g. 10m, 2h, 1d)")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def mute(self, interaction: discord.Interaction, ign: str, time: str) -> None:
         await _do_mute(interaction, self.state, ign, time)
 
     @app_commands.command(name="unmute", description="Unmute a BK guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def unmute(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_unmute(interaction, self.state, ign)
 
     @app_commands.command(name="invite", description="Invite a player to BK")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def invite(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_invite(interaction, self.state, ign)
 
     @app_commands.command(name="kick", description="Kick a player from BK")
     @app_commands.describe(ign="Player IGN", reason="Kick reason")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def kick(self, interaction: discord.Interaction, ign: str, reason: str) -> None:
         await _do_kick(interaction, self.state, ign, reason)
 
     @app_commands.command(name="accept", description="Accept a BK join request")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def accept(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_accept(interaction, self.state, ign)
 
     @app_commands.command(name="promote", description="Promote a BK guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def promote(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_promote(interaction, self.state, ign)
 
     @app_commands.command(name="demote", description="Demote a BK guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BK_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, EXEC_ROLE)
     async def demote(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_demote(interaction, self.state, ign)
 
@@ -226,43 +226,43 @@ class BUGuild(commands.GroupCog, name="bu-guild"):
 
     @app_commands.command(name="mute", description="Mute a BU guild member")
     @app_commands.describe(ign="Player IGN", time="Duration (e.g. 10m, 2h, 1d)")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def mute(self, interaction: discord.Interaction, ign: str, time: str) -> None:
         await _do_mute(interaction, self.state, ign, time)
 
     @app_commands.command(name="unmute", description="Unmute a BU guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def unmute(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_unmute(interaction, self.state, ign)
 
     @app_commands.command(name="invite", description="Invite a player to BU")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def invite(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_invite(interaction, self.state, ign)
 
     @app_commands.command(name="kick", description="Kick a player from BU")
     @app_commands.describe(ign="Player IGN", reason="Kick reason")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def kick(self, interaction: discord.Interaction, ign: str, reason: str) -> None:
         await _do_kick(interaction, self.state, ign, reason)
 
     @app_commands.command(name="accept", description="Accept a BU join request")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def accept(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_accept(interaction, self.state, ign)
 
     @app_commands.command(name="promote", description="Promote a BU guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def promote(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_promote(interaction, self.state, ign)
 
     @app_commands.command(name="demote", description="Demote a BU guild member")
     @app_commands.describe(ign="Player IGN")
-    @app_commands.checks.has_role(BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BU_STAFF_ROLE, EXEC_ROLE)
     async def demote(self, interaction: discord.Interaction, ign: str) -> None:
         await _do_demote(interaction, self.state, ign)
 

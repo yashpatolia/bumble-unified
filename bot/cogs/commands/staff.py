@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 from discord import app_commands
-from config import BK_STAFF_ROLE, BU_STAFF_ROLE
+from config import BK_STAFF_ROLE, BU_STAFF_ROLE, EXEC_ROLE
 from lib.get_uuid import get_uuid
 from db import manager
 from lib.role_sync import sync_member_roles
@@ -14,7 +14,7 @@ class StaffCommands(commands.GroupCog, name="staff"):
 
     @app_commands.command(name="link", description="Forcefully link a Discord user to a Minecraft account")
     @app_commands.describe(member="Discord member to link", ign="Minecraft username")
-    @app_commands.checks.has_any_role(BK_STAFF_ROLE, BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, BU_STAFF_ROLE, EXEC_ROLE)
     async def stafflink(self, interaction: discord.Interaction, member: discord.Member, ign: str) -> None:
         await interaction.response.defer()
         try:

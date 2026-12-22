@@ -4,7 +4,7 @@ import math
 import discord
 from discord.ext import commands
 from discord import app_commands
-from config import BOT_ROLE, GUILD_CONFIGS
+from config import BOT_ROLE, GUILD_CONFIGS, EXEC_ROLE
 from db import manager
 from lib.guild_settings import get_rank_requirements
 from player import skyblock
@@ -61,7 +61,7 @@ class AcceptButton(discord.ui.DynamicItem[discord.ui.Button], template=r"apply:a
 
     async def callback(self, interaction: discord.Interaction) -> None:
         config = GUILD_CONFIGS.get(self.key)
-        if config is None or not any(r.id == config.staff_role_id for r in getattr(interaction.user, "roles", [])):
+        if config is None or not any(r.id in (config.staff_role_id, EXEC_ROLE) for r in getattr(interaction.user, "roles", [])):
             await interaction.response.send_message("Only staff can accept applications.", ephemeral=True)
             return
         state = interaction.client.guilds_state[self.key]

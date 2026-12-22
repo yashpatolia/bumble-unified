@@ -336,6 +336,7 @@ bumble-unified/
 ### `cogs/commands/guild_commands.py`
 - Contains `BKGuild` and `BUGuild` as two `GroupCog` classes in one file. Shared helper `_guild_list_embed()` avoids duplication.
 - Each class reads from `client.guilds_state['bk']` or `['bu']` rather than `client.bk_bot` directly.
+- Every staff check (these commands, `/staff link`, `/user` and the Accept buttons) also passes the exec role (`EXEC_ROLE`).
 - **To add a third guild:** add a new `GroupCog` subclass here and a line in `setup()`.
 
 ### `web/app.py`

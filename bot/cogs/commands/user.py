@@ -2,7 +2,7 @@ import logging
 import discord
 from discord.ext import commands
 from discord import app_commands
-from config import BK_STAFF_ROLE, BU_STAFF_ROLE
+from config import BK_STAFF_ROLE, BU_STAFF_ROLE, EXEC_ROLE
 from db import manager
 from typing import Optional
 
@@ -13,7 +13,7 @@ class User(commands.Cog):
 
     @app_commands.command(name="user", description="Look up a linked Discord-Minecraft account")
     @app_commands.describe(member="Discord member", ign="Minecraft username")
-    @app_commands.checks.has_any_role(BK_STAFF_ROLE, BU_STAFF_ROLE)
+    @app_commands.checks.has_any_role(BK_STAFF_ROLE, BU_STAFF_ROLE, EXEC_ROLE)
     async def user(self, interaction: discord.Interaction, member: Optional[discord.Member] = None, ign: Optional[str] = None) -> None:
         await interaction.response.defer()
         try:
