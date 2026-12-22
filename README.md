@@ -31,6 +31,7 @@ Anyone in guild chat (or the Discord bridge channel) can run these. The username
 | `.rtcaf [user] <classes> [floor]` | Same as `.rtca`, but never plays the listed classes |
 | `.pb [user] (f/m)(1-7)` | Personal best times for a floor |
 | `.slayer [user]` / `.slayerxp [user] <type>` | Slayer levels / XP for one boss |
+| `.kuudra [user]` | Infernal Kuudra runs |
 | `.mp [user]` | Magical power |
 | `.chim <mf>` | Chimera drop chance |
 | `.ga [user]` | Garden pests killed and unique visitors served |

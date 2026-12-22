@@ -80,6 +80,10 @@ class Player:
         return deep_get(self.__member_data, ["leveling", "highest_pet_score"], default=0)
 
     @property
+    def infernal_kuudra_runs(self) -> int:
+        return deep_get(self.__member_data, ["nether_island_player_data", "kuudra_completed_tiers", "infernal"], default=0)
+
+    @property
     def pests_killed(self) -> int:
         """Garden pests killed, summed from the bestiary's `pest_<name>_<level>` entries."""
         kills = deep_get(self.__member_data, ["bestiary", "kills"], default={})

@@ -290,6 +290,12 @@ async def _catacombs_pb(username: str, parts: list, client):
     return f"{player.username}", f"[{cata_type} {floor}] S+ {s_plus} | S {s} | Best {comp}", username
 
 
+async def _kuudra(username: str, parts: list, client):
+    username = parts[1] if len(parts) > 1 else username
+    player = skyblock.Player(username=username)
+    return f"{player.username}{player.gamemode}", f"Total Infernal Runs - {player.infernal_kuudra_runs:,}", username
+
+
 async def _magical_power(username: str, parts: list, client):
     username = parts[1] if len(parts) > 1 else username
     player = skyblock.Player(username=username)
@@ -344,6 +350,7 @@ COMMANDS = {
     ".rtca": _runs_to_class_average,
     ".rtcaf": _runs_to_class_average_skip,
     ".pb": _catacombs_pb, ".pbs": _catacombs_pb,
+    ".kuudra": _kuudra,
     ".mp": _magical_power, ".magicalpower": _magical_power,
     ".bank": _bank,
     ".chim": _chim,
@@ -352,7 +359,7 @@ COMMANDS = {
 }
 
 _LISTED = ("rank", "lvl", "hlvl", "nw", "sacks", "cata", "rtc", "rtca", "rtcaf", "slayer",
-           "sxp", "pb", "mp", "bank", "chim", "ps", "ga")
+           "sxp", "pb", "kuudra", "mp", "bank", "chim", "ps", "ga")
 
 # One line each, shown by ".help <name>". <> is required, [] is optional.
 _USAGE = {
@@ -369,6 +376,7 @@ _USAGE = {
     _runs_to_class_average: "rtca [ign] [floor] - runs to class average 50 (default m7)",
     _runs_to_class_average_skip: "rtcaf [ign] <a b h m t> [floor] - rtca, skipping those classes",
     _catacombs_pb: "pb <f1-f7/m1-m7> [ign] - best run times",
+    _kuudra: "kuudra [ign] - Infernal Kuudra runs",
     _magical_power: "mp [ign] - magical power",
     _bank: "bank [ign] - bank and purse",
     _chim: "chim <magic find> - Chimera drop chance",
