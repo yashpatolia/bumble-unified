@@ -32,7 +32,7 @@ export const useAuth = () => useContext(Auth)
 const DEV_BYPASS_KEY = 'dev_bypass'
 const DEV_ME: Me = {
   discord_id: '0', discord_name: 'Dev User', is_admin: true, can_control_bots: true,
-  can_fetch_api: true, can_manage_links: true, can_manage_members: true, can_manage_config: true, avatar_url: '', is_owner: true,
+  can_fetch_api: true, can_manage_links: true, can_manage_members: true, can_manage_config: true, can_manage_filter: true, avatar_url: '', is_owner: true,
 }
 
 function AuthProvider({ children }: { children: React.ReactNode }) {

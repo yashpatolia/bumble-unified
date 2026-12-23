@@ -1,5 +1,6 @@
 """Shared, not per-guild, settings on the Global settings page: the extra censored chat
-and auto mute words. Anyone signed in can read them; changing them needs Manage Config (or admin).
+and auto mute words, and the muted role. Anyone signed in can read them. Changing the word lists needs
+Manage Filter, changing the muted role needs Manage Config (admins can do both).
 Per-guild settings are in web/routes/guild_config.py."""
 from typing import Optional
 
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 from config import GUILD_CONFIGS
 from db import manager
 from lib import shared_settings
-from web.auth import require_auth, require_manage_config
+from web.auth import can_manage_config, can_manage_filter, require_auth
 from web.ipc_client import ipc_get
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -51,7 +52,11 @@ async def get_settings(_=Depends(require_auth)):
 
 
 @router.put("")
-async def update_settings(body: SettingsBody, claims=Depends(require_manage_config)):
+async def update_settings(body: SettingsBody, claims=Depends(require_auth)):
+    if (body.censor_words is not None or body.automute_words is not None) and not can_manage_filter(claims):
+        raise HTTPException(status_code=403, detail="Manage filter access not permitted")
+    if body.muted_role_id is not None and not can_manage_config(claims):
+        raise HTTPException(status_code=403, detail="Manage config access not permitted")
     try:
         censor = None if body.censor_words is None else shared_settings.validate_censor(body.censor_words)
         automute = None if body.automute_words is None else shared_settings.validate_censor(body.automute_words)

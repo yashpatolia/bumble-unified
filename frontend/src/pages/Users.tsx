@@ -14,9 +14,10 @@ interface FormState {
   can_manage_links: boolean
   can_manage_members: boolean
   can_manage_config: boolean
+  can_manage_filter: boolean
 }
 
-const defaultForm = (): FormState => ({ discord_id: '', discord_name: '', is_admin: false, can_control_bots: false, can_fetch_api: false, can_manage_links: false, can_manage_members: false, can_manage_config: false })
+const defaultForm = (): FormState => ({ discord_id: '', discord_name: '', is_admin: false, can_control_bots: false, can_fetch_api: false, can_manage_links: false, can_manage_members: false, can_manage_config: false, can_manage_filter: false })
 
 export default function Users() {
   const { me } = useAuth()
@@ -48,7 +49,7 @@ export default function Users() {
 
   const openEdit = (u: PanelUser) => {
     setEditTarget(u)
-    setForm({ discord_id: String(u.discord_id), discord_name: u.discord_name, is_admin: u.is_admin, can_control_bots: u.can_control_bots, can_fetch_api: u.can_fetch_api, can_manage_links: u.can_manage_links, can_manage_members: !!u.can_manage_members, can_manage_config: !!u.can_manage_config })
+    setForm({ discord_id: String(u.discord_id), discord_name: u.discord_name, is_admin: u.is_admin, can_control_bots: u.can_control_bots, can_fetch_api: u.can_fetch_api, can_manage_links: u.can_manage_links, can_manage_members: !!u.can_manage_members, can_manage_config: !!u.can_manage_config, can_manage_filter: !!u.can_manage_filter })
     setError(null)
     setShowModal(true)
   }
@@ -58,10 +59,10 @@ export default function Users() {
     setError(null)
     try {
       if (editTarget) {
-        await api.updateUser(editTarget.discord_id, { ...(me?.is_owner ? { is_admin: form.is_admin } : {}), can_control_bots: form.can_control_bots, can_fetch_api: form.can_fetch_api, can_manage_links: form.can_manage_links, can_manage_members: form.can_manage_members, can_manage_config: form.can_manage_config })
+        await api.updateUser(editTarget.discord_id, { ...(me?.is_owner ? { is_admin: form.is_admin } : {}), can_control_bots: form.can_control_bots, can_fetch_api: form.can_fetch_api, can_manage_links: form.can_manage_links, can_manage_members: form.can_manage_members, can_manage_config: form.can_manage_config, can_manage_filter: form.can_manage_filter })
       } else {
         if (!isValidDiscordId(form.discord_id.trim())) { setError('Invalid Discord ID'); return }
-        await api.createUser({ discord_id: form.discord_id.trim(), discord_name: form.discord_name.trim() || 'Unknown', is_admin: !!me?.is_owner && form.is_admin, can_control_bots: form.can_control_bots, can_fetch_api: form.can_fetch_api, can_manage_links: form.can_manage_links, can_manage_members: form.can_manage_members, can_manage_config: form.can_manage_config })
+        await api.createUser({ discord_id: form.discord_id.trim(), discord_name: form.discord_name.trim() || 'Unknown', is_admin: !!me?.is_owner && form.is_admin, can_control_bots: form.can_control_bots, can_fetch_api: form.can_fetch_api, can_manage_links: form.can_manage_links, can_manage_members: form.can_manage_members, can_manage_config: form.can_manage_config, can_manage_filter: form.can_manage_filter })
       }
       setShowModal(false)
       load()
@@ -122,7 +123,8 @@ export default function Users() {
                         {u.can_manage_links && <span className="badge badge-on">Manage Links</span>}
                         {u.can_manage_members && <span className="badge badge-on">Kick and Invite</span>}
                         {u.can_manage_config && <span className="badge badge-on">Manage Config</span>}
-                        {!u.is_owner && !u.can_control_bots && !u.can_fetch_api && !u.can_manage_links && !u.can_manage_members && !u.can_manage_config && !u.is_admin && <span className="badge badge-off">View only</span>}
+                        {u.can_manage_filter && <span className="badge badge-on">Manage Filter</span>}
+                        {!u.is_owner && !u.can_control_bots && !u.can_fetch_api && !u.can_manage_links && !u.can_manage_members && !u.can_manage_config && !u.can_manage_filter && !u.is_admin && <span className="badge badge-off">View only</span>}
                       </div>
                     </td>
                     {canEdit && (
@@ -232,6 +234,15 @@ export default function Users() {
                 type="checkbox"
                 checked={form.can_manage_config}
                 onChange={e => setForm(f => ({ ...f, can_manage_config: e.target.checked }))}
+              />
+            </div>
+            <div className="toggle-row">
+              <label htmlFor="perm-filter">Manage Filter (censored and auto mute words)</label>
+              <input
+                id="perm-filter"
+                type="checkbox"
+                checked={form.can_manage_filter}
+                onChange={e => setForm(f => ({ ...f, can_manage_filter: e.target.checked }))}
               />
             </div>
           </div>

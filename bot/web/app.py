@@ -75,6 +75,7 @@ def create_app() -> FastAPI:
             "can_manage_links": claims.get("manage_links", False),
             "can_manage_members": claims.get("manage_members", False),
             "can_manage_config": claims.get("manage_config", False),
+            "can_manage_filter": claims.get("manage_filter", False),
             "avatar_url": claims.get("avatar", ""),
             "is_owner": claims.get("owner", False),
             "is_guest": bool(claims.get("guest", False)),

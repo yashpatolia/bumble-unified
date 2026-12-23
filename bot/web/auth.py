@@ -33,7 +33,7 @@ def discord_oauth_url() -> str:
 def create_token(discord_id: int, discord_name: str, is_admin: bool, can_control_bots: bool,
                  avatar_url: str = "", is_owner: bool = False, can_fetch_api: bool = False,
                  can_manage_links: bool = False, can_manage_members: bool = False,
-                 can_manage_config: bool = False) -> str:
+                 can_manage_config: bool = False, can_manage_filter: bool = False) -> str:
     payload = {
         "sub": str(discord_id),
         "name": discord_name,
@@ -43,6 +43,7 @@ def create_token(discord_id: int, discord_name: str, is_admin: bool, can_control
         "manage_links": can_manage_links,
         "manage_members": can_manage_members,
         "manage_config": can_manage_config,
+        "manage_filter": can_manage_filter,
         "avatar": avatar_url,
         "owner": is_owner,
         "exp": datetime.now(timezone.utc) + timedelta(hours=_JWT_EXPIRE_HOURS),
@@ -62,6 +63,7 @@ def create_guest_token() -> str:
         "manage_links": False,
         "manage_members": False,
         "manage_config": False,
+        "manage_filter": False,
         "avatar": "",
         "owner": False,
         "guest": True,
@@ -136,6 +138,15 @@ def require_manage_config(request: Request) -> dict:
     return claims
 
 
+def can_manage_filter(claims: dict) -> bool:
+    """May edit the censored words and auto mute lists."""
+    return bool(claims.get("manage_filter") or claims.get("admin"))
+
+
+def can_manage_config(claims: dict) -> bool:
+    return bool(claims.get("manage_config") or claims.get("admin"))
+
+
 
 async def exchange_code(code: str) -> dict:
     """Exchange a Discord OAuth2 authorization code for the user's Discord profile."""
@@ -184,7 +195,8 @@ def complete_login(discord_user: dict) -> str:
     can_manage_links = bool(panel_user[5]) if panel_user and len(panel_user) > 5 else False
     can_manage_members = bool(panel_user[6]) if panel_user and len(panel_user) > 6 else False
     can_manage_config = bool(panel_user[7]) if panel_user and len(panel_user) > 7 else False
+    can_manage_filter = bool(panel_user[8]) if panel_user and len(panel_user) > 8 else False
     return create_token(discord_id, discord_name, is_admin, can_control_bots, avatar_url,
                          is_owner=(discord_id == PANEL_ADMIN_DISCORD_ID), can_fetch_api=can_fetch_api,
                          can_manage_links=can_manage_links, can_manage_members=can_manage_members,
-                         can_manage_config=can_manage_config)
+                         can_manage_config=can_manage_config, can_manage_filter=can_manage_filter)

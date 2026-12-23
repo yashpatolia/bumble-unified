@@ -17,6 +17,7 @@ const TABS: { id: Tab; label: string }[] = [
 export default function GlobalSettings() {
   const { me } = useAuth()
   const canEdit = !!(me?.can_manage_config || me?.is_admin || me?.is_owner)
+  const canEditFilter = !!(me?.can_manage_filter || me?.is_admin || me?.is_owner)
   const [params, setParams] = useSearchParams()
   const tab: Tab = TABS.some(t => t.id === params.get('tab')) ? params.get('tab') as Tab : 'chat'
 
@@ -30,9 +31,9 @@ export default function GlobalSettings() {
         These apply to both guilds and the Discord server. Rank requirements, activity tiers and each bot's Minecraft version are per guild, on its Config page.
       </p>
 
-      {!canEdit && (
+      {!(tab === 'chat' ? canEditFilter : canEdit) && (
         <p className="badge badge-off" style={{ marginBottom: 14, whiteSpace: 'normal' }}>
-          You can view these settings. Changing them needs the Manage Config permission.
+          You can view these settings. Changing them needs the {tab === 'chat' ? 'Manage Filter' : 'Manage Config'} permission.
         </p>
       )}
 
@@ -43,7 +44,7 @@ export default function GlobalSettings() {
         ))}
       </div>
 
-      {tab === 'chat' && <SharedSettingsCard canEdit={canEdit} />}
+      {tab === 'chat' && <SharedSettingsCard canEdit={canEditFilter} />}
       {tab === 'mutes' && <MutedRoleCard canEdit={canEdit} />}
       {tab === 'dyes' && (
         <>

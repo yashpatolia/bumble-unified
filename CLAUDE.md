@@ -344,16 +344,16 @@ bumble-unified/
 ### `web/app.py`
 - `create_app()` takes no arguments (there's no live `Client` in this process) and mounts every router in `web/routes/`.
 - Handles Discord OAuth2 callback: exchanges code for a Discord user object, auto-provisions the admin (`PANEL_ADMIN_DISCORD_ID`) as a `panel_users` row on first login, updates the stored Discord name/avatar on every login, issues a JWT, redirects to `/?token=...`.
-- Serves `GET /api/me` (returns JWT claims as JSON, including `can_control_bots`/`can_fetch_api`/`can_manage_links`/`is_owner`).
+- Serves `GET /api/me` (returns JWT claims as JSON, including `can_control_bots`/`can_fetch_api`/`can_manage_links`/`can_manage_filter`/`is_owner`).
 - If `frontend/dist/` exists, mounts `/assets` as static files and serves `index.html` for all other routes (SPA fallback). The HTML is **read at startup and cached**; restart the web process after a frontend rebuild or it will serve a stale `index.html` referencing the old JS bundle. If `frontend/dist/` doesn't exist, every route returns a 503 telling you to build it.
 
 ### `web/auth.py`
 - `discord_oauth_url()` builds the Discord OAuth2 authorization URL.
 - `exchange_code(code)` exchanges the authorization code for the user's Discord profile dict via aiohttp.
-- `create_token()` / `verify_token()` — HS256 JWT, **30-day** expiry. Payload keys: `sub` (discord_id str), `name`, `admin`, `bots` (can_control_bots), `fetch_api`, `manage_links`, `manage_members` (kick/invite), `avatar`, `owner` (is `PANEL_ADMIN_DISCORD_ID`).
-- **Permissions and visibility:** every page is visible to every signed-in viewer (and guests); permissions only gate changing things. Flags: `admin` (everything except owner-only actions), `bots` (start/stop/restart), `fetch_api` (stats refresh), `manage_links`, `manage_members` (kick/invite), `manage_config` (Config tab edits). Owner is `PANEL_ADMIN_DISCORD_ID`.
+- `create_token()` / `verify_token()` — HS256 JWT, **30-day** expiry. Payload keys: `sub` (discord_id str), `name`, `admin`, `bots` (can_control_bots), `fetch_api`, `manage_links`, `manage_members` (kick/invite), `manage_config`, `manage_filter`, `avatar`, `owner` (is `PANEL_ADMIN_DISCORD_ID`).
+- **Permissions and visibility:** every page is visible to every signed-in viewer (and guests); permissions only gate changing things. Flags: `admin` (everything except owner-only actions), `bots` (start/stop/restart), `fetch_api` (stats refresh), `manage_links`, `manage_members` (kick/invite), `manage_config` (Config tab, muted role and dye edits), `manage_filter` (censored and auto mute word lists, migration 033). Owner is `PANEL_ADMIN_DISCORD_ID`.
 - **Guest mode:** `POST /auth/guest` (in `web/app.py`) issues a 24h JWT via `create_guest_token()` with `sub: "guest"`, `guest: true`, and every permission flag false, so all `require_*` dependencies reject mutating routes. `/api/me` returns `is_guest`. Read-only routes that accept `require_auth` also accept guests, with three safeguards: guests get Discord IDs stripped from members/leaderboard/dye-search responses, `GET /api/bots/{key}/members` serves guests a shared 120s cache (so anonymous visitors cannot trigger repeated in-game `/guild list`), and `GET /api/dyes/me` returns `linked: false` for them. `GET /api/bots` (connection status) is `require_auth` so every viewer's sidebar can show it. Frontend: `GuestButton` on the landing and login pages; the sidebar shows a "Guest, read only" badge and a Sign in button.
-- FastAPI dependencies: `require_auth`, `require_admin`, `require_bot_control`, `require_api_fetch`, `require_manage_links`, `require_manage_members`, `require_manage_config` — all read `Authorization: Bearer <token>` and raise `HTTPException` on failure. Each permission (except `admin`) is satisfied by either its own flag or `admin`.
+- FastAPI dependencies: `require_auth`, `require_admin`, `require_bot_control`, `require_api_fetch`, `require_manage_links`, `require_manage_members`, `require_manage_config` (`can_manage_filter()`/`can_manage_config()` are plain checks for routes that need them per field) — all read `Authorization: Bearer <token>` and raise `HTTPException` on failure. Each permission (except `admin`) is satisfied by either its own flag or `admin`.
 
 ### `web/routes/dyes.py`
 - All routes are `require_auth`-gated, read-only. `GET /api/dyes/me` — resolves the caller's uuid via `manager.get_user_by_discord`, returns `{"linked": false}` if unlinked. `GET /api/dyes/search?q=` — IGN search via `manager.search_users_with_dye_counts`. `GET /api/dyes/user/{uuid}` — another player's profile, 404 if unknown. `GET /api/dyes/recent` — the last 20 unlocks across all players via `manager.get_recent_drops`, newest first.
@@ -365,7 +365,7 @@ bumble-unified/
 - The same `PUT` also takes `minecraft_version` (`26.1` or `1.8.9`, stored in `guild_config.minecraft_version`, migration 025), applied the next time that bot restarts.
 
 ### `web/routes/settings.py` + `lib/shared_settings.py` + dye catalog routes
-- `GET /api/settings` (`require_auth`) / `PUT` (`require_manage_config`): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `censor` (`words`, extra words `lib/censor.py` masks in the panel chat feed on top of `_BASE_WORDS`; this replaced the `CHAT_CENSOR_WORDS` env var) and `automute` (`words`, see `lib/automute.py`; also filtered like censored words). Read through a 20s cache in both processes.
+- `GET /api/settings` (`require_auth`) / `PUT` (word lists need Manage Filter, the muted role Manage Config): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `censor` (`words`, extra words `lib/censor.py` masks in the panel chat feed on top of `_BASE_WORDS`; this replaced the `CHAT_CENSOR_WORDS` env var) and `automute` (`words`, see `lib/automute.py`; also filtered like censored words). Read through a 20s cache in both processes.
 - `GET /api/dyes/catalog` (`require_auth`), `PUT /api/dyes/catalog/{dye_id}` (add or update) and `DELETE` (removes the dye and every player's unlock of it), both `require_manage_config`. Each dye has `weight` (percent chance per guild chat message; all weights together may not exceed 100), `hex`, and `role_id`/`emoji_id` (both optional; the panel shows the emoji image from Discord's CDN; migration 025, seeded from the old `DYE_ROLES`/`DYE_EMOJIS` constants), read by `/dyes` via `manager.get_dye_roles()`/`get_dye_emoji()`.
 - The emoji is picked on the Dyes tab from the bot's own Discord emojis (`GET /api/dyes/emojis`, proxied to the bot's IPC, so an offline bot falls back to a plain ID box) or uploaded there (`POST /api/dyes/emojis`, `require_manage_config`: PNG/JPG/GIF up to 256 KB, name from the dye id, created as an application emoji by `bot_ipc.py`). The panel renders emojis from Discord's CDN by id. A dye whose saved emoji id is no longer among the bot's emojis shows "Not found" in the catalog, with a one-click "Use" when an emoji named after the dye exists.
 - Frontend: these live on their own page, `pages/GlobalSettings.tsx` at `/settings` (sidebar Tools, "Global settings"), with tabs `?tab=chat|mutes|dyes`: `components/SharedSettingsCard.tsx` (censored and auto mute words), `components/MutedRoleCard.tsx` (muted role dropdown) and `components/DyeCatalogCard.tsx`. Each card saves on its own. `GuildConfig.tsx` is only this guild's settings, split into tabs (`?tab=ranks|activity|bot`: Ranks and attention, Message tiers, Bot = Minecraft version); its header Save covers all three and a dot marks tabs with unsaved edits.
@@ -615,7 +615,10 @@ panel_users (
     is_admin          BOOLEAN DEFAULT FALSE,
     can_control_bots  BOOLEAN DEFAULT FALSE,
     can_fetch_api     BOOLEAN DEFAULT FALSE,
-    can_manage_links  BOOLEAN DEFAULT FALSE
+    can_manage_links  BOOLEAN DEFAULT FALSE,
+    can_manage_members BOOLEAN DEFAULT FALSE,
+    can_manage_config  BOOLEAN DEFAULT FALSE,
+    can_manage_filter  BOOLEAN DEFAULT FALSE
 );
 
 guild_members (

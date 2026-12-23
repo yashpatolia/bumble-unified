@@ -19,6 +19,7 @@ class CreateUser(BaseModel):
     can_manage_links: bool = False
     can_manage_members: bool = False
     can_manage_config: bool = False
+    can_manage_filter: bool = False
 
 
 class UpdateUser(BaseModel):
@@ -28,6 +29,7 @@ class UpdateUser(BaseModel):
     can_manage_links: bool = False
     can_manage_members: bool = False
     can_manage_config: bool = False
+    can_manage_filter: bool = False
 
 
 def _is_owner(claims: dict) -> bool:
@@ -52,6 +54,7 @@ def _row_to_dict(row: tuple) -> dict:
         "can_manage_links": bool(row[5]) if len(row) > 5 else False,
         "can_manage_members": bool(row[6]) if len(row) > 6 else False,
         "can_manage_config": bool(row[7]) if len(row) > 7 else False,
+        "can_manage_filter": bool(row[8]) if len(row) > 8 else False,
         "is_owner": int(row[0]) == _OWNER_ID,
     }
 
@@ -72,7 +75,7 @@ def create_user(body: CreateUser, claims=Depends(require_admin)):
     discord_id = int(body.discord_id)
     if manager.get_panel_user(discord_id):
         raise HTTPException(status_code=409, detail="User already exists")
-    manager.create_panel_user(discord_id, body.discord_name, body.is_admin, body.can_control_bots, body.can_fetch_api, body.can_manage_links, body.can_manage_members, body.can_manage_config)
+    manager.create_panel_user(discord_id, body.discord_name, body.is_admin, body.can_control_bots, body.can_fetch_api, body.can_manage_links, body.can_manage_members, body.can_manage_config, body.can_manage_filter)
     return {"status": "created"}
 
 
@@ -87,7 +90,7 @@ def update_user(discord_id: int, body: UpdateUser, request: Request, claims=Depe
         raise HTTPException(status_code=403, detail="Only the owner can grant or revoke admin")
     if int(claims["sub"]) == discord_id and not final_is_admin:
         raise HTTPException(status_code=400, detail="Cannot remove your own admin access")
-    manager.update_panel_user_permissions(discord_id, final_is_admin, body.can_control_bots, body.can_fetch_api, body.can_manage_links, body.can_manage_members, body.can_manage_config)
+    manager.update_panel_user_permissions(discord_id, final_is_admin, body.can_control_bots, body.can_fetch_api, body.can_manage_links, body.can_manage_members, body.can_manage_config, body.can_manage_filter)
     return {"status": "updated"}
 
 

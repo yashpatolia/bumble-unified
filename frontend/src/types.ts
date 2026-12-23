@@ -7,6 +7,7 @@ export interface Me {
   can_manage_links: boolean
   can_manage_members?: boolean
   can_manage_config?: boolean
+  can_manage_filter?: boolean
   avatar_url: string
   is_owner: boolean
   is_guest?: boolean
@@ -82,6 +83,7 @@ export interface PanelUser {
   can_manage_links: boolean
   can_manage_members?: boolean
   can_manage_config?: boolean
+  can_manage_filter?: boolean
   is_owner: boolean
 }
 

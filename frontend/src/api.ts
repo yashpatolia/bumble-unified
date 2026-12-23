@@ -50,9 +50,9 @@ export const api = {
   levelTrend: (key: string, days = 30) => req<{ points: LevelTrendPoint[] }>(`/api/bots/${key}/level-trend?days=${days}`),
 
   users: () => req<PanelUser[]>('/api/users'),
-  createUser: (data: { discord_id: string; discord_name: string; is_admin: boolean; can_control_bots: boolean; can_fetch_api: boolean; can_manage_links: boolean; can_manage_members: boolean; can_manage_config: boolean }) =>
+  createUser: (data: { discord_id: string; discord_name: string; is_admin: boolean; can_control_bots: boolean; can_fetch_api: boolean; can_manage_links: boolean; can_manage_members: boolean; can_manage_config: boolean; can_manage_filter: boolean }) =>
     req<{ status: string }>('/api/users', { method: 'POST', body: JSON.stringify(data) }),
-  updateUser: (discord_id: string, data: { is_admin?: boolean; can_control_bots: boolean; can_fetch_api: boolean; can_manage_links: boolean; can_manage_members: boolean; can_manage_config: boolean }) =>
+  updateUser: (discord_id: string, data: { is_admin?: boolean; can_control_bots: boolean; can_fetch_api: boolean; can_manage_links: boolean; can_manage_members: boolean; can_manage_config: boolean; can_manage_filter: boolean }) =>
     req<{ status: string }>(`/api/users/${discord_id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteUser: (discord_id: string) =>
     req<{ status: string }>(`/api/users/${discord_id}`, { method: 'DELETE' }),
