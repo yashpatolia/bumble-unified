@@ -6,9 +6,9 @@ from functools import lru_cache
 # tolerate simple obfuscation: leetspeak (f@ck, sh1t) and stretched letters (fuuuck).
 # - Built-in words (below) match whole words with common suffixes (fucking, bitches), so "class"
 #   or "Scunthorpe" are untouched.
-# - Words added on the panel (lib/shared_settings.py, "censor" and "automute") also match inside a
-#   longer word (diddyw, xxdiddy). Those of 3 letters or fewer only match at the start of a word,
-#   so "kys" does not catch "skys".
+# - Words added on the panel (lib/shared_settings.py, "censor" and "automute") of 5 letters or
+#   more also match inside a longer word (diddyw, xxdiddy). Shorter ones match like built-in
+#   words, so a 3 letter word does not catch every word that starts with it.
 _BASE_WORDS = [
     "fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "cock", "piss",
     "slut", "whore", "wanker", "twat", "prick",
@@ -24,7 +24,7 @@ def _char_class(ch: str) -> str:
 
 
 _ALNUM = "[A-Za-z0-9]"
-_SHORT = 3  # added words up to this long only match at the start of a word
+_SHORT = 4  # added words up to this long match whole words only, like the built-in ones
 
 
 @lru_cache(maxsize=4)
@@ -33,15 +33,13 @@ def _build_pattern(added: frozenset, base: frozenset = frozenset()) -> re.Patter
         ordered = sorted(words, key=len, reverse=True)
         return "(?:" + "|".join("".join(_char_class(c) for c in w) for w in ordered) + ")"
 
-    start = f"(?<!{_ALNUM})"
     parts = []
-    short = {w for w in added if len(w) <= _SHORT}
-    if added - short:
-        parts.append(f"{_ALNUM}*{alternatives(added - short)}{_ALNUM}*")
-    if short:
-        parts.append(f"{start}{alternatives(short)}{_ALNUM}*")
-    if base:
-        parts.append(f"{start}{alternatives(base)}{_SUFFIX}(?!{_ALNUM})")
+    long = {w for w in added if len(w) > _SHORT}
+    whole = base | (added - long)
+    if long:
+        parts.append(f"{_ALNUM}*{alternatives(long)}{_ALNUM}*")
+    if whole:
+        parts.append(f"(?<!{_ALNUM}){alternatives(whole)}{_SUFFIX}(?!{_ALNUM})")
     return re.compile("|".join(parts), re.IGNORECASE)
 
 

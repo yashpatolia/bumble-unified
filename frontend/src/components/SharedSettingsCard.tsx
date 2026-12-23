@@ -71,7 +71,7 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
           <textarea id="censor-words" className="form-input" rows={2} style={{ width: '100%', marginTop: 8, resize: 'vertical' }}
             value={words} disabled={!canEdit} placeholder="word1, word2"
             onChange={e => { setWords(e.target.value); setSaved(false) }} />
-          <div className="card-sub">Added to the built-in list. They also match inside longer words (3 letters or fewer: only at the start of a word). Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Comma or space separated.</div>
+          <div className="card-sub">Added to the built-in list. Words of 5 letters or more also match inside longer words; shorter ones match whole words only. Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Comma or space separated.</div>
         </div>
         <div className="attn-field" style={{ gridColumn: '1 / -1' }}>
           <label className="p-name" htmlFor="automute-words">Auto mute list</label>
