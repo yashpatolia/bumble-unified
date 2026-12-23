@@ -63,7 +63,7 @@ React panel with Discord login (and a read-only guest mode):
 - **Member pages**: level, Catacombs and slayer history charts, plus roster history.
 - **Leaderboard**: top and fastest-climbing levels, and message counts (all time, month, week).
 - **Config**: rank requirements, attention thresholds, activity tiers and Minecraft version per guild.
-- **Global settings**: extra censored words (masked in the panel, in-game messages containing them are not relayed to the other guild, and Discord messages containing them are not sent in game), the role given to guild-muted members, and the dye catalog.
+- **Global settings**: extra censored words (masked in the panel, in-game messages containing them are not relayed to the other guild, and Discord messages containing them are not sent in game), an auto mute list (1 hour guild mute, logged to officers with an Unmute button), the role given to guild-muted members, and the dye catalog.
 - **Dyes**: your collection, other players' collections and recent drops.
 - **Admin / Users**: view Hypixel API usage and manage panel users and their permissions. Bots are started, stopped and restarted from each guild's Overview.
 

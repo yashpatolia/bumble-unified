@@ -87,7 +87,7 @@ export const api = {
   memberDetail: (key: string, ign: string) => req<MemberDetail>(`/api/bots/${key}/members/${encodeURIComponent(ign)}`),
   discordRoles: () => req<{ roles: DiscordRole[]; offline?: boolean }>('/api/settings/discord-roles'),
   sharedSettings: () => req<SharedSettings>('/api/settings'),
-  saveSharedSettings: (data: { censor_words?: string[]; muted_role_id?: string }) =>
+  saveSharedSettings: (data: { censor_words?: string[]; automute_words?: string[]; muted_role_id?: string }) =>
     req<SharedSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(data) }),
 
   dyeCatalog: () => req<DyeCatalog>('/api/dyes/catalog'),

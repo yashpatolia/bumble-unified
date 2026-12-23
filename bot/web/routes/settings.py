@@ -1,5 +1,5 @@
 """Shared, not per-guild, settings on the Global settings page: the extra censored chat
-words. Anyone signed in can read them; changing them needs Manage Config (or admin).
+and auto mute words. Anyone signed in can read them; changing them needs Manage Config (or admin).
 Per-guild settings are in web/routes/guild_config.py."""
 from typing import Optional
 
@@ -17,15 +17,18 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 class SettingsBody(BaseModel):
     censor_words: Optional[list[str]] = None
+    automute_words: Optional[list[str]] = None
     muted_role_id: Optional[str] = None  # "" turns the muted role off
 
 
 def _view() -> dict:
-    latest = manager.get_setting("censor")
+    changes = [row for row in (manager.get_setting("censor"), manager.get_setting("automute")) if row]
+    latest = max(changes, key=lambda row: row["updated_at"], default=None)
     muted = manager.get_setting("muted_role")
     role = shared_settings.get_muted_role()
     return {
         "censor_words": shared_settings.get_censor_words(),
+        "automute_words": shared_settings.get_automute_words(),
         "muted_role_id": str(role) if role else "",
         "muted_role_updated_by": muted["updated_by"] if muted else None,
         "muted_role_updated_at": muted["updated_at"].isoformat() if muted else None,
@@ -51,6 +54,7 @@ async def get_settings(_=Depends(require_auth)):
 async def update_settings(body: SettingsBody, claims=Depends(require_manage_config)):
     try:
         censor = None if body.censor_words is None else shared_settings.validate_censor(body.censor_words)
+        automute = None if body.automute_words is None else shared_settings.validate_censor(body.automute_words)
         muted = None if body.muted_role_id is None else shared_settings.validate_muted_role(body.muted_role_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -58,6 +62,9 @@ async def update_settings(body: SettingsBody, claims=Depends(require_manage_conf
     if censor is not None:
         manager.set_setting("censor", censor, name)
         shared_settings.invalidate("censor")
+    if automute is not None:
+        manager.set_setting("automute", automute, name)
+        shared_settings.invalidate("automute")
     if muted is not None:
         manager.set_setting("muted_role", muted, name)
         shared_settings.invalidate("muted_role")

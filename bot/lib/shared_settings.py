@@ -35,6 +35,10 @@ def get_censor_words() -> list[str]:
     return list(_stored("censor").get("words", CENSOR_DEFAULTS["words"]))
 
 
+def get_automute_words() -> list[str]:
+    return list(_stored("automute").get("words", []))
+
+
 def get_muted_role():
     """The Discord role id given to guild-muted members, or None if turned off on the panel."""
     role_id = _stored("muted_role").get("role_id", MUTED_ROLE_DEFAULT)
@@ -50,16 +54,16 @@ def validate_muted_role(raw) -> dict:
 
 def validate_censor(words) -> dict:
     if not isinstance(words, list):
-        raise ValueError("Censored words must be a list")
+        raise ValueError("The word list must be a list")
     cleaned = []
     for w in words:
         w = str(w).strip().lower()
         if not w:
             continue
         if not _WORD_RE.match(w):
-            raise ValueError(f"'{w}': censored words are 2-30 letters or digits, one word each")
+            raise ValueError(f"'{w}': words are 2-30 letters or digits, one word each")
         if w not in cleaned:
             cleaned.append(w)
     if len(cleaned) > 200:
-        raise ValueError("At most 200 extra censored words")
+        raise ValueError("At most 200 words per list")
     return {"words": cleaned}

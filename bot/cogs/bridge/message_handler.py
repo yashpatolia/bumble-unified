@@ -7,6 +7,7 @@ from discord.ext import commands
 from javascript import On
 from config import GuildConfig
 from db import manager
+from lib.automute import UnmuteButton
 from lib.dupe_notice import should_post_duplicate_notice
 from lib.get_uuid import get_uuid
 from lib.guild_settings import get_rank_requirements
@@ -227,6 +228,6 @@ class GuildMessageHandler(commands.Cog):
 
 
 async def setup(client):
-    client.add_dynamic_items(AcceptButton)
+    client.add_dynamic_items(AcceptButton, UnmuteButton)
     for config in client.guild_configs.values():
         await client.add_cog(GuildMessageHandler(client, config))

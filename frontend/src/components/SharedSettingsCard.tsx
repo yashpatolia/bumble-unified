@@ -9,6 +9,7 @@ const parseWords = (v: string) => Array.from(new Set(v.split(/[\s,]+/).map(w => 
 export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
   const [data, setData] = useState<SharedSettings | null>(null)
   const [words, setWords] = useState('')
+  const [muteWords, setMuteWords] = useState('')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -17,6 +18,7 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
   const apply = (d: SharedSettings) => {
     setData(d)
     setWords(d.censor_words.join(', '))
+    setMuteWords(d.automute_words.join(', '))
   }
 
   useEffect(() => {
@@ -26,10 +28,12 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
   if (loadError) return <p className="error-text">{loadError}</p>
   if (!data) return <p className="text-muted">Loading...</p>
 
-  const error = parseWords(words).some(w => !/^[a-z0-9]{2,30}$/.test(w))
-    ? 'Censored words are 2-30 letters or digits each, separated by commas or spaces.'
+  const error = [...parseWords(words), ...parseWords(muteWords)].some(w => !/^[a-z0-9]{2,30}$/.test(w))
+    ? 'Words are 2-30 letters or digits each, separated by commas or spaces.'
     : null
-  const dirty = parseWords(words).join(',') !== data.censor_words.join(',')
+  const censorDirty = parseWords(words).join(',') !== data.censor_words.join(',')
+  const muteDirty = parseWords(muteWords).join(',') !== data.automute_words.join(',')
+  const dirty = censorDirty || muteDirty
 
   const save = async () => {
     if (error) return
@@ -37,7 +41,10 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
     setSaveError(null)
     setSaved(false)
     try {
-      apply(await api.saveSharedSettings({ censor_words: parseWords(words) }))
+      apply(await api.saveSharedSettings({
+        censor_words: censorDirty ? parseWords(words) : undefined,
+        automute_words: muteDirty ? parseWords(muteWords) : undefined,
+      }))
       setSaved(true)
       setTimeout(() => setSaved(false), 4000)
     } catch (e: unknown) {
@@ -65,6 +72,13 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
             value={words} disabled={!canEdit} placeholder="word1, word2"
             onChange={e => { setWords(e.target.value); setSaved(false) }} />
           <div className="card-sub">Added to the built-in list. Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Comma or space separated.</div>
+        </div>
+        <div className="attn-field" style={{ gridColumn: '1 / -1' }}>
+          <label className="p-name" htmlFor="automute-words">Auto mute list</label>
+          <textarea id="automute-words" className="form-input" rows={2} style={{ width: '100%', marginTop: 8, resize: 'vertical' }}
+            value={muteWords} disabled={!canEdit} placeholder="word1, word2"
+            onChange={e => { setMuteWords(e.target.value); setSaved(false) }} />
+          <div className="card-sub">Saying one of these in guild chat, in game or from Discord, guild mutes the sender for 1 hour and logs it in the officer channel with an Unmute button. Officer chat is exempt. These words are also filtered like the list above.</div>
         </div>
       </div>
       {(error || saveError) && <p className="error-text" style={{ padding: '0 20px 14px' }}>{saveError ?? error}</p>}

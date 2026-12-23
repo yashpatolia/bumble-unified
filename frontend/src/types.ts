@@ -187,6 +187,7 @@ export interface SharedSettings {
   muted_role_updated_by: string | null
   muted_role_updated_at: string | null
   censor_words: string[]
+  automute_words: string[]
   guilds: { key: string; name: string }[]
   updated_by: string | null
   updated_at: string | null
