@@ -8,7 +8,8 @@ from functools import lru_cache
 #   or "Scunthorpe" are untouched.
 # - Words added on the panel (lib/shared_settings.py, "censor" and "automute") of 5 letters or
 #   more also match inside a longer word (diddyw, xxdiddy). Shorter ones match like built-in
-#   words, so a 3 letter word does not catch every word that starts with it.
+#   words, so a 3 letter word does not catch every word that starts with it. An added entry may be
+#   a phrase with spaces; phrases also match as whole words.
 _BASE_WORDS = [
     "fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "cock", "piss",
     "slut", "whore", "wanker", "twat", "prick",
@@ -34,7 +35,7 @@ def _build_pattern(added: frozenset, base: frozenset = frozenset()) -> re.Patter
         return "(?:" + "|".join("".join(_char_class(c) for c in w) for w in ordered) + ")"
 
     parts = []
-    long = {w for w in added if len(w) > _SHORT}
+    long = {w for w in added if len(w) > _SHORT and " " not in w}  # phrases match whole words
     whole = base | (added - long)
     if long:
         parts.append(f"{_ALNUM}*{alternatives(long)}{_ALNUM}*")

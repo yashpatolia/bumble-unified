@@ -13,7 +13,7 @@ CACHE_SECONDS = 20
 CENSOR_DEFAULTS = {"words": []}  # extra words on top of lib/censor.py's built-in list
 MUTED_ROLE_DEFAULT = "1584685023477633214"  # Discord role for guild-muted members
 
-_WORD_RE = re.compile(r"^[a-z0-9]{2,30}$")
+_WORD_RE = re.compile(r"^(?=.{2,50}$)[a-z0-9]+(?: [a-z0-9]+)*$")  # a word or a phrase
 _cache: dict = {}
 
 
@@ -57,13 +57,13 @@ def validate_censor(words) -> dict:
         raise ValueError("The word list must be a list")
     cleaned = []
     for w in words:
-        w = str(w).strip().lower()
+        w = " ".join(str(w).split()).lower()
         if not w:
             continue
         if not _WORD_RE.match(w):
-            raise ValueError(f"'{w}': words are 2-30 letters or digits, one word each")
+            raise ValueError(f"'{w}': entries are 2-50 letters, digits and spaces")
         if w not in cleaned:
             cleaned.append(w)
     if len(cleaned) > 200:
-        raise ValueError("At most 200 words per list")
+        raise ValueError("At most 200 entries per list")
     return {"words": cleaned}
