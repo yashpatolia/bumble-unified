@@ -26,6 +26,7 @@ export default function GuildOverviewPage() {
   const [activity, setActivity] = useState<ActivityPoint[] | null>(null)
   const [trendDays, setTrendDays] = useState(30)
   const [settings, setSettings] = useState<AttentionSettings>(DEFAULT_ATTENTION)
+  const [togglingChat, setTogglingChat] = useState(false)
   const [trend, setTrend] = useState<LevelTrendPoint[] | null>(null)
 
   const fetchOverview = () => {
@@ -73,6 +74,20 @@ export default function GuildOverviewPage() {
     }
   }
 
+  const toggleChat = async () => {
+    if (!key || !data) return
+    setTogglingChat(true)
+    setActionError(null)
+    try {
+      const r = await api.setBotChat(key, !data.chat_disabled)
+      setData(d => d ? { ...d, chat_disabled: r.chat_disabled } : d)
+    } catch (e: unknown) {
+      setActionError(e instanceof Error ? e.message : 'Action failed')
+    } finally {
+      setTogglingChat(false)
+    }
+  }
+
   const attention = useMemo(() => (members ? getAttention(members, settings).filter(i => i.id !== 'excused') : []), [members, settings])
   const stats = useMemo(() => {
     if (!members) return null
@@ -101,10 +116,21 @@ export default function GuildOverviewPage() {
             <span className={`dot ${data.connected ? 'on' : 'off'}`} />
             {data.connected ? 'Connected' : 'Offline'}
           </span>
+          {data.chat_disabled && (
+            <span className="badge badge-danger" style={{ marginLeft: 8, verticalAlign: 'middle', fontFamily: 'var(--font-body)', fontSize: 12.5 }}>
+              Game chat off
+            </span>
+          )}
         </h1>
         {canControl && (
           <div className="head-actions">
             {actionError && <span className="error-text" style={{ margin: 0 }}>{actionError}</span>}
+            {data.chat_disabled !== undefined && (
+              <button className="btn" disabled={togglingChat} onClick={toggleChat}
+                title="Stops the bot saying anything in game chat, for when it is muted. Commands such as kick and invite still work.">
+                {togglingChat ? 'Saving...' : data.chat_disabled ? 'Turn game chat on' : 'Turn game chat off'}
+              </button>
+            )}
             <button className="btn" disabled={!!acting} onClick={() => act('restart')}>{acting === 'restart' ? 'Restarting...' : 'Restart bot'}</button>
             {data.connected ? (
               <button className="btn btn-danger" disabled={!!acting} onClick={() => act('stop')}>{acting === 'stop' ? 'Stopping...' : 'Stop bot'}</button>

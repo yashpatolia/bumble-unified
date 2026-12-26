@@ -44,7 +44,24 @@ function queueChatDuringConfiguration (bot) {
   })
 }
 
+// The panel's "game chat" toggle (bot.chatDisabled, set from Python), for when the account is
+// muted: drop anything that would be said in a chat channel. Other commands (/g list, /g kick,
+// /g mute and so on) still work while muted, so they are let through.
+const CHAT_MESSAGE = /^\/(gc|oc|ac|pc|cc|msg|message|tell|w|whisper|r|reply|say|me|shout|gchat|ochat|achat|pchat|(g|guild)\s+(chat|officerchat|oc))(\s|$)/i
+
+function dropChatWhenDisabled (bot) {
+  bot.once('inject_allowed', () => {
+    const chat = bot.chat.bind(bot)
+    bot.chat = (message) => {
+      const text = String(message)
+      if (bot.chatDisabled && (!text.startsWith('/') || CHAT_MESSAGE.test(text))) return
+      return chat(message)
+    }
+  })
+}
+
 module.exports = function applyPatches (bot) {
   fixResourcePackUuid(bot)
   queueChatDuringConfiguration(bot)
+  dropChatWhenDisabled(bot) // after the queue, so it wraps it and dropped messages are never held
 }

@@ -35,6 +35,7 @@ export interface GuildOverview {
   connected: boolean
   member_count: number
   recent_chat: ChatMessage[]
+  chat_disabled?: boolean
 }
 
 export interface GuildMember {

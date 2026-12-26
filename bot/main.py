@@ -20,6 +20,7 @@ from config import (
     BOT_IPC_PORT,
     VERSION,
 )
+from db import manager  # after config, which loads .env (db reads DATABASE_URL on import)
 
 # Node packages come from bot/node_modules via js_deps.js (see the comment there for why a
 # bare require() isn't used). apply_mc_patches holds the runtime fixes for modern protocol
@@ -52,6 +53,7 @@ class GuildState:
     guild_invite: Optional[str] = None
     logs: Optional[SyncWebhook] = None
     manual_stop: bool = False
+    chat_disabled: bool = False  # panel toggle: send no chat messages in game (mc_patches.js)
     guild_member_count: int = 0
     recent_chat: deque = field(default_factory=lambda: deque(maxlen=50))
     # Protocol version this bot connects with. Starts at MINECRAFT_VERSION and drops to
@@ -87,6 +89,9 @@ class Client(commands.Bot):
             logging.info(f"Logging in Mineflayer bot: {config.display_name} ({config.mc_username}) on {state.version}")
             state.bot = mineflayer.createBot({**config.mc_options, "version": state.version})
             apply_mc_patches(state.bot)
+            saved = manager.get_setting(f"chat_disabled_{key}")
+            state.chat_disabled = bool(saved and saved["value"].get("disabled"))
+            state.bot.chatDisabled = state.chat_disabled
 
     async def setup_hook(self) -> None:
         # Each bot's Minecraft version comes from the panel (Config page), else MINECRAFT_VERSION.

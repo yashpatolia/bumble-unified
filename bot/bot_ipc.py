@@ -29,6 +29,11 @@ class _InviteBody(BaseModel):
     actor: str = "panel"
 
 
+class _ChatBody(BaseModel):
+    disabled: bool
+    actor: str = "panel"
+
+
 class _SyncRolesBody(BaseModel):
     uuid: str = ""       # sync just this member...
     guild_key: str = ""  # ...or every linked member of this guild
@@ -108,6 +113,7 @@ def create_ipc_app(client):
             "username": config.mc_username,
             "connected": state.connected,
             "member_count": state.guild_member_count,
+            "chat_disabled": state.chat_disabled,
             "recent_chat": list(state.recent_chat),
         }
 
@@ -207,6 +213,19 @@ def create_ipc_app(client):
         state.guild_invite = None
         await _audit(state, f"**{body.actor}** invited `{ign}`")
         return {"status": "sent", "ign": ign, "message": reply or "Invite sent. Hypixel has not replied yet."}
+
+    @app.post("/guild/{key}/chat", dependencies=[Depends(_verify)])
+    async def set_chat(key: str, body: _ChatBody):
+        """Turns the bot's in-game chat messages off or on (saved, so it survives restarts)."""
+        if key not in client.guild_configs:
+            raise HTTPException(status_code=404, detail="Unknown guild key")
+        state = client.guilds_state[key]
+        manager.set_setting(f"chat_disabled_{key}", {"disabled": body.disabled}, body.actor)
+        state.chat_disabled = body.disabled
+        if state.bot:
+            state.bot.chatDisabled = body.disabled
+        await _audit(state, f"**{body.actor}** turned in-game chat messages {'off' if body.disabled else 'on'}")
+        return {"chat_disabled": body.disabled}
 
     @app.post("/restart/{key}", dependencies=[Depends(_verify)])
     async def restart_bot(key: str):

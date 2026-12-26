@@ -40,6 +40,8 @@ export const api = {
 
   bots: () => req<Record<string, GuildStatus>>('/api/bots'),
   restartBot: (key: string) => req<{ status: string }>(`/api/bots/${key}/restart`, { method: 'POST' }),
+  setBotChat: (key: string, disabled: boolean) =>
+    req<{ chat_disabled: boolean }>(`/api/bots/${key}/chat`, { method: 'POST', body: JSON.stringify({ disabled }) }),
   stopBot: (key: string) => req<{ status: string }>(`/api/bots/${key}/stop`, { method: 'POST' }),
 
   guildOverview: (key: string) => req<GuildOverview>(`/api/bots/${key}/overview`),
