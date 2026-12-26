@@ -24,6 +24,7 @@ Bumble is a Discord bot that acts as a bridge between two Hypixel Skyblock Minec
 ## Writing Rules
 
 - **Never use em dashes** in code, comments, docs, UI copy, commit messages, or replies. Use a comma, colon, parentheses, or a hyphen instead.
+- **Commit subjects are read by guild officers** (`cogs/tasks/update_log.py` posts them): say what changed in plain words. `chore`/`docs`/`ci`/`refactor`/`style`/`build`/`test` commits are not posted.
 
 ---
 
@@ -216,6 +217,7 @@ bumble-unified/
         │   └── message_handler.py# GuildMessageHandler: system messages (join/leave/kick/mute/invite), auto-rank on join
         │
         └── tasks/
+            ├── update_log.py # once per new commit: posts the changes to the officer channel on startup
             ├── bridge_watchdog.py # every 30s probes each Mineflayer bot; exits the process (pm2 restarts it) if the Python<->Node bridge stays wedged
             ├── mute_sync.py  # MuteSyncTask: every 30s brings the Muted role in line with `guild_mutes`
             ├── online_snapshot.py # OnlineSnapshotTask - every 10 min records how many members are online per guild
@@ -294,6 +296,9 @@ bumble-unified/
 - Detects system events (join, leave, kick, mute, unmute, promote, demote, invite result, join request) and sends embeds to bridge/officer/logs webhooks; join/leave/kick/promote/demote also update the `guild_members` table via regex-extracted IGN/rank.
 - On a `joined the guild!` message, schedules `_auto_fetch_and_rank()`: waits 5s, resolves the new member's UUID, fetches their Skyblock stats, stores them, and immediately runs `guild_rank_change()` against the guild's starting rank so new members are correctly ranked without waiting for the background refresh cycle.
 - For join requests, fetches the applicant's Skyblock level via `skyblock.Player` and includes it in the embed, which the bot posts to the officer channel with an Accept button (`lib/join_accept.py`).
+
+### `cogs/tasks/update_log.py`
+- On startup, if `git rev-parse HEAD` differs from the last announced commit (`bot_settings` key `update_log`), posts one bullet per commit subject since then to the officer webhook, without the `feat:`/`fix:` prefix. So an update is announced when `deploy.sh` restarts the bot, not at push time; several pushes before a deploy arrive as one message, and ordinary restarts post nothing. The commit is saved only after a successful send. With no saved commit (first run) only the latest subject is posted.
 
 ### `cogs/tasks/member_refresh.py`
 - `MemberRefreshTask` is a `discord.ext.tasks` loop (`_MEMBER_INTERVAL = 5` seconds) that continuously refreshes exactly one guild member's stats per tick, picking `manager.get_oldest_stats_member()` (oldest `stats_fetched_at`, `NULL`s first) each time.
