@@ -203,7 +203,9 @@ export interface LogEntry {
 export interface OnlinePlayer {
   name: string
   guild: string | null
-  since: string
+  since: string | null
+  left: string | null
+  whole: boolean
   uncertain: boolean
 }
 

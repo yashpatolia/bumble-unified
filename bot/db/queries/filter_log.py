@@ -3,9 +3,6 @@ from typing import Optional
 
 from db.base import BaseQueries
 
-_KEEP = 500
-
-
 class FilterLogQueries(BaseQueries):
     """Messages the chat filter stopped (`filter_log`), shown on the Global settings page."""
 
@@ -16,10 +13,6 @@ class FilterLogQueries(BaseQueries):
                 "INSERT INTO filter_log (guild_key, player, source, chat, message, action, matches) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (guild_key, player, source, chat, message, action, json.dumps(matches)),
-            )
-            cur.execute(
-                "DELETE FROM filter_log WHERE id <= (SELECT id FROM filter_log ORDER BY id DESC OFFSET %s LIMIT 1)",
-                (_KEEP,),
             )
 
     def get_filter_log(self, limit: int = 50) -> list[dict]:

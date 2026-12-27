@@ -36,8 +36,8 @@ export async function startGuestSession(): Promise<void> {
 }
 
 export const api = {
-  onlineAt: (at: string) =>
-    req<{ players: OnlinePlayer[]; records_start: string | null }>(`/api/logs/online-at?at=${encodeURIComponent(at)}`),
+  onlineAt: (at: string, until = '') =>
+    req<{ players: OnlinePlayer[]; records_start: string | null }>(`/api/logs/online-at?at=${encodeURIComponent(at)}&until=${encodeURIComponent(until)}`),
   logs: (filters: Record<string, string>) => {
     const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString()
     return req<{ entries: LogEntry[]; more: boolean; kinds: string[] }>(`/api/logs?${query}`)

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { usePolling } from '../hooks/usePolling'
 import type { FilterLogEntry } from '../types'
@@ -26,7 +27,7 @@ export function FilterLogCard() {
     <div className="card reveal" style={{ '--i': 5, marginTop: 18 } as React.CSSProperties}>
       <div className="card-head">
         <span className="card-title">Filter log</span>
-        <span className="card-sub">Last 50</span>
+        <span className="card-sub">Last 50, <Link to="/logs?tab=filter" className="p-link" style={{ textDecoration: 'underline' }}>see all in Logs</Link></span>
       </div>
       {error && <p className="error-text" style={{ padding: '0 20px 14px' }}>{error}</p>}
       {!entries ? (

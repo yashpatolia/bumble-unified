@@ -136,7 +136,7 @@ bumble-unified/
     │   │   ├── settings.py     # SettingsQueries: shared panel settings, one JSON value per key (`bot_settings`)
     │   │   ├── member_events.py# MemberEventsQueries: roster history for the member page (`member_events`)
     │   │   ├── mutes.py        # MutesQueries: guild mutes and the role handed out for them (`guild_mutes`)
-    │   │   ├── filter_log.py   # FilterLogQueries: messages the chat filter stopped (`filter_log`, newest 500 kept)
+    │   │   ├── filter_log.py   # FilterLogQueries: messages the chat filter stopped (`filter_log`, all kept)
     │   │   ├── guild_config.py # GuildConfigQueries - panel-editable rank requirements and attention thresholds (`guild_config`)
     │   │   └── activity.py     # ActivityQueries - online-member snapshots for the panel's activity graph (`online_snapshots`)
     │   ├── migrate.py        # run_migrations(dsn) — applies db/migrations/*.sql in order, tracked in schema_migrations
@@ -409,7 +409,7 @@ bumble-unified/
 - `bot_logs` (migration 039, backfilled from `member_events` and `filter_log`) is the one searchable log behind `/logs`. Write with `lib/botlog.py::log(category, kind, message, guild=, actor=, target=, source=)`, or `panel_action()` from web routes; both never raise. Categories: `chat`, `online`, `members`, `moderation`, `actions`, `filter`, `dyes`, `system`.
 - **Anything new that posts to Discord or changes something from the panel must also write here.** Slash commands are covered by `cogs/tasks/command_log.py` (`on_app_command_completion`). Panel kicks, invites and the chat toggle are logged by the web routes, not by `bot_ipc._audit`, so they appear once.
 - Every entry is kept, chat and online notices included.
-- The Online tab's "Who was online" card (`GET /api/logs/online-at?at=`, `lib/online_at.py`) takes each player's last join or leave notice in the 24h before the chosen time. A join followed by a bot disconnect is marked unsure. Imported notices have no guild, so it comes from the current roster.
+- The Online tab's "Who was online" card (`GET /api/logs/online-at?at=`, `lib/online_at.py`) takes each player's join and leave notices from the 24h before the chosen time. With `until=` (up to 7 days later) it lists everyone online at any point in between and marks who was on the whole time. A join followed by a bot disconnect is marked unsure. Imported notices have no guild, so it comes from the current roster.
 - `cogs/tasks/log_import.py` reads the unified bridge channel's history into `bot_logs` once (parsing in `lib/log_import.py`, migration 041, progress in `bot_settings` key `log_import`). Each category is only imported from before its first live entry; the message logs channel is deliberately not read. Entries are ordered by time, not id.
 - `GET /api/logs` needs a staff permission (`web/auth.py::can_view_logs`, never guests, since it holds officer chat); the `filter` category also needs Manage Filter. Filters: category, guild, source, kind, text search, date range, `before` (id) for older pages.
 
