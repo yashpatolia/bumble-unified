@@ -138,6 +138,12 @@ def require_manage_config(request: Request) -> dict:
     return claims
 
 
+def can_view_logs(claims: dict) -> bool:
+    """Anyone with a staff permission. The logs hold officer chat, so never guests."""
+    return not is_guest(claims) and any(claims.get(flag) for flag in (
+        "admin", "bots", "fetch_api", "manage_links", "manage_members", "manage_config", "manage_filter"))
+
+
 def can_manage_filter(claims: dict) -> bool:
     """May edit the censored words and auto mute lists."""
     return bool(claims.get("manage_filter") or claims.get("admin"))

@@ -4,6 +4,7 @@ import time
 import discord
 from lib.get_uuid import get_uuid
 from db import manager
+from lib.botlog import log
 
 
 def roll_dye(username: str, client) -> None:
@@ -55,5 +56,6 @@ def roll_dye(username: str, client) -> None:
         )
         client.bridge.send(embed=embed)
         client.dyes.send(embed=embed)
+        log("dyes", "drop", f"{username} unlocked {dye_name} (1/{drop_rate:,})", target=username, source="game")
     except Exception as e:
         logging.error(e)

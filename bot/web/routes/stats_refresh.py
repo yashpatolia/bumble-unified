@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from config import GUILD_CONFIGS
 from db import manager
+from lib.botlog import panel_action
 from lib.get_uuid import get_uuid as _get_uuid_sync
 from web.auth import require_api_fetch
 
@@ -53,13 +54,14 @@ async def _do_refresh_stats(key: str) -> None:
 
 
 @router.post("/{key}/refresh-stats")
-async def refresh_guild_stats(key: str, _=Depends(require_api_fetch)):
+async def refresh_guild_stats(key: str, claims=Depends(require_api_fetch)):
     if key not in GUILD_CONFIGS:
         raise HTTPException(status_code=404, detail="Unknown guild key")
     if key in _refresh_tasks:
         return {"status": "already_running", "total": 0}
     rows = manager.get_guild_members_with_uuid(key)
     asyncio.create_task(_do_refresh_stats(key))
+    panel_action(claims, "stats refresh", f"Refreshed stats for {len(rows)} members", guild=key)
     return {"status": "started", "total": len(rows)}
 
 

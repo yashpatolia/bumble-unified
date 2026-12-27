@@ -1,4 +1,5 @@
 import logging
+from lib.botlog import log
 from lib.avatar import mc_avatar_url
 from lib.chat_text import fit_chat
 from lib.dupe_notice import note_command
@@ -62,6 +63,7 @@ def _send_reply(client, chat_prefix: str, webhook, name: str, mc_response: str,
             if state_obj.bot:
                 state_obj.bot.chat(fit_chat(f"{chat_prefix} {name}: {mc_response}"))
         webhook.send(discord_response, username=name, avatar_url=mc_avatar_url(raw_username))
+        log("chat", "command reply", mc_response, actor=name, target=raw_username)
     except Exception as e:
         logging.exception(e)
 

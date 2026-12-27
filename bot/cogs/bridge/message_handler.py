@@ -16,6 +16,7 @@ from lib.join_accept import AcceptButton, post_join_request
 from lib.mutes import parse_mute, parse_unmute, record_mute, record_unmute, sync_mute_roles
 from lib.offload import offload
 from lib.rankup import guild_rank_change
+from lib.botlog import log
 from lib.chat_text import fit_chat
 from lib.relay import relay_to_other_guilds
 from lib.role_sync import sync_member_roles
@@ -107,6 +108,9 @@ class GuildMessageHandler(commands.Cog):
         state = self.client.guilds_state[config.key]
         logs = state.logs
 
+        def panel(category: str, kind: str, target: str = None, text: str = message) -> None:
+            log(category, kind, text, guild=config.key, target=target, source="game")
+
         if message.lower().startswith("you cannot say the same message twice!"):
             # Both bots report the same dupe, and a repeated command's reply is assumed to be
             # a dupe too, so Discord only gets one notice (see lib/dupe_notice.py).
@@ -119,6 +123,7 @@ class GuildMessageHandler(commands.Cog):
             embed = discord.Embed(colour=discord.Colour.red(), description=message)
             self.client.bridge.send(embed=embed)
             logs.send(embed=embed)
+            panel("system", "not found")
 
         if "was promoted from" in message.lower() or "was demoted from" in message.lower():
             embed = discord.Embed(colour=discord.Colour.dark_teal(), description=message)
@@ -128,6 +133,7 @@ class GuildMessageHandler(commands.Cog):
             if m:
                 manager.upsert_guild_member(config.key, m.group(1), m.group(4))
                 manager.record_member_event(config.key, m.group(1), m.group(2).lower(), detail={"from": m.group(3), "to": m.group(4)})
+                panel("members", m.group(2).lower(), m.group(1))
                 # Move the member's Discord rank role to match (no-op if unlinked or unmapped).
                 asyncio.run_coroutine_threadsafe(sync_member_roles(self.client, manager.get_member_uuid(config.key, m.group(1))), self.client.loop)
 
@@ -142,6 +148,7 @@ class GuildMessageHandler(commands.Cog):
                 state.guild_invite = message
                 embed = discord.Embed(colour=discord.Colour.dark_red(), description=message)
                 logs.send(embed=embed)
+                panel("members", "invite failed")
                 break
 
         invite_ok = [
@@ -153,6 +160,7 @@ class GuildMessageHandler(commands.Cog):
             state.guild_invite = message
             embed = discord.Embed(colour=discord.Colour.orange(), description=message)
             logs.send(embed=embed)
+            panel("members", "invited")
 
         if "joined the guild!" in message.lower():
             embed = discord.Embed(colour=discord.Colour.dark_green(), description=f"[{config.short_name}] {message}")
@@ -165,6 +173,7 @@ class GuildMessageHandler(commands.Cog):
                 ign = m.group(1)
                 manager.upsert_guild_member(config.key, ign, '')
                 manager.record_member_event(config.key, ign, "joined")
+                panel("members", "joined", ign)
                 asyncio.run_coroutine_threadsafe(
                     _auto_fetch_and_rank(self.client, config, ign),
                     self._loop,
@@ -178,12 +187,14 @@ class GuildMessageHandler(commands.Cog):
             m = re.search(r"(?:\[[\w+]+\]\s+)?(\w+)\s+left the guild", message, re.IGNORECASE)
             if m:
                 manager.record_member_event(config.key, m.group(1), "left")
+                panel("members", "left", m.group(1))
                 manager.remove_guild_member(config.key, m.group(1))
 
         if "has muted" in message.lower() and "for" in message.lower():
             embed = discord.Embed(colour=discord.Colour.dark_purple(), description=message)
             self.client.bridge.send(embed=embed)
             logs.send(embed=embed)
+            panel("moderation", "muted")
 
         muted = parse_mute(message)
         if muted:
@@ -199,6 +210,7 @@ class GuildMessageHandler(commands.Cog):
             embed = discord.Embed(colour=discord.Colour.dark_magenta(), description=message)
             self.client.bridge.send(embed=embed)
             logs.send(embed=embed)
+            panel("moderation", "unmuted")
 
         if "was kicked from the guild" in message.lower():
             embed = discord.Embed(colour=discord.Colour.dark_red(), description=f"[{config.short_name}] {message}")
@@ -208,6 +220,7 @@ class GuildMessageHandler(commands.Cog):
             m = re.search(r"(?:\[[\w+]+\]\s+)?(\w+)\s+was kicked from the guild", message, re.IGNORECASE)
             if m:
                 manager.record_member_event(config.key, m.group(1), "kicked")
+                panel("members", "kicked", m.group(1))
                 manager.remove_guild_member(config.key, m.group(1))
 
         if "has requested to join the guild!" in message.lower():
@@ -224,6 +237,8 @@ class GuildMessageHandler(commands.Cog):
                     asyncio.run_coroutine_threadsafe(
                         post_join_request(self.client, config.key, player.username, embed), self._loop)
                     logs.send(embed=embed)
+                    panel("members", "join request", player.username,
+                          f"{player.username} requested to join [Level: {skyblock_level:.2f}]")
                     # Both guilds' officer chat in game, tagged with the guild being applied to.
                     # The game mode icon is left out: it is an emoji Minecraft chat cannot show.
                     text = fit_chat(f"/oc [{config.short_name}] {player.username} requested to join! [Level: {skyblock_level:.2f}]")

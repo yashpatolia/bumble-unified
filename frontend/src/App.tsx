@@ -11,6 +11,7 @@ import GuildOverview from './pages/GuildOverview'
 import GuildMembers from './pages/GuildMembers'
 import GuildLeaderboard from './pages/GuildLeaderboard'
 import Admin from './pages/Admin'
+import Logs from './pages/Logs'
 import Users from './pages/Users'
 import GuildConfig from './pages/GuildConfig'
 import Dyes from './pages/Dyes'
@@ -106,6 +107,7 @@ function AppRouter() {
         <Route path="/guilds/:key/leaderboard" element={<GuildLeaderboard />} />
         <Route path="/dyes" element={<Dyes />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/logs" element={<Logs />} />
         <Route path="/settings" element={<GlobalSettings />} />
         <Route path="/guilds/:key/config" element={<GuildConfig />} />
         <Route path="/users" element={<Users />} />

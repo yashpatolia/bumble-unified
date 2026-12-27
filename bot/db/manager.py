@@ -3,6 +3,7 @@ from db.queries.api_usage import ApiUsageQueries
 from db.queries.dyes import DyesQueries
 from db.queries.filter_log import FilterLogQueries
 from db.queries.guild_config import GuildConfigQueries
+from db.queries.logs import LogQueries
 from db.queries.guild_members import GuildMembersQueries
 from db.queries.member_events import MemberEventsQueries
 from db.queries.message_counts import MessageCountsQueries
@@ -25,6 +26,7 @@ class DatabaseManager(
     SettingsQueries,
     MemberEventsQueries,
     MutesQueries,
+    LogQueries,
     ProfileLevelQueries,
     FilterLogQueries,
 ):

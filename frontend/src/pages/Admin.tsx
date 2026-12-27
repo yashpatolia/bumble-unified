@@ -1,7 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { ArrowRightIcon } from '../components/icons'
 import { usePolling } from '../hooks/usePolling'
 import type { ApiUsageStats } from '../types'
 
@@ -63,14 +61,6 @@ export default function Admin() {
       <div className="section-label">Hypixel API usage</div>
       <ApiUsagePanel />
 
-      <div className="section-label">Management</div>
-      <div className="guild-cards">
-        <Link className="card guild-card reveal" to="/users">
-          <div className="g-name" style={{ fontSize: 21, marginTop: 0 }}>Panel users</div>
-          <div className="text-muted">Add, edit, or remove panel users and their permissions.</div>
-          <div className="g-foot">Manage users <ArrowRightIcon width={16} height={16} /></div>
-        </Link>
-      </div>
     </div>
   )
 }

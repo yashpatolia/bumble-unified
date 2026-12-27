@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from db import manager
+from lib.botlog import log, panel_action
 from web.auth import is_guest, require_auth, require_manage_config
 from web.ipc_client import ipc_get, ipc_post_json
 
@@ -71,7 +72,9 @@ async def select_dye(body: SelectBody, claims=Depends(require_auth)):
         raise HTTPException(status_code=403, detail="Sign in with a linked Discord account to pick a dye")
     if body.dye_id not in manager.get_unlocked_dyes(row[2]):
         raise HTTPException(status_code=403, detail="You have not unlocked that dye")
-    return await ipc_post_json("/dye-role", {"discord_id": int(claims["sub"]), "dye_id": body.dye_id})
+    result = await ipc_post_json("/dye-role", {"discord_id": int(claims["sub"]), "dye_id": body.dye_id})
+    log("dyes", "selected", f"Picked the {body.dye_id} colour role", actor=claims.get("name"), source="panel")
+    return result
 
 
 @router.get("/search")
@@ -165,7 +168,7 @@ async def get_catalog(_=Depends(require_auth)):
 
 
 @router.put("/catalog/{dye_id}")
-async def save_dye(dye_id: str, body: DyeBody, _=Depends(require_manage_config)):
+async def save_dye(dye_id: str, body: DyeBody, claims=Depends(require_manage_config)):
     """Adds a dye, or updates it if the id already exists."""
     if not _DYE_ID_RE.match(dye_id):
         raise HTTPException(status_code=400, detail="Dye ID must be 2-40 lowercase letters, digits or underscores, e.g. mango_dye")
@@ -183,6 +186,7 @@ async def save_dye(dye_id: str, body: DyeBody, _=Depends(require_manage_config))
         dye_id, name, body.weight, body.hex.strip().lstrip("#").upper(),
         _discord_id(body.role_id, "Role"), _discord_id(body.emoji_id, "Emoji"),
     )
+    panel_action(claims, "dye saved", f"Saved the dye {name} ({body.weight}%)")
     return _catalog()
 
 
@@ -205,7 +209,7 @@ async def list_emojis(_=Depends(require_auth)):
 
 
 @router.post("/emojis")
-async def upload_emoji(body: EmojiBody, _=Depends(require_manage_config)):
+async def upload_emoji(body: EmojiBody, claims=Depends(require_manage_config)):
     if not _EMOJI_NAME_RE.match(body.name):
         raise HTTPException(status_code=400, detail="Emoji name must be 2-32 letters, digits or underscores")
     try:
@@ -216,13 +220,16 @@ async def upload_emoji(body: EmojiBody, _=Depends(require_manage_config)):
         raise HTTPException(status_code=400, detail="Emoji images can be at most 256 KB")
     if not raw.startswith(_IMAGE_MAGIC):
         raise HTTPException(status_code=400, detail="Emoji must be a PNG, JPG or GIF image")
-    return await ipc_post_json("/emojis", {"name": body.name, "image": body.image})
+    result = await ipc_post_json("/emojis", {"name": body.name, "image": body.image})
+    panel_action(claims, "emoji upload", f"Uploaded the emoji {body.name}")
+    return result
 
 
 @router.delete("/catalog/{dye_id}")
-async def delete_dye(dye_id: str, _=Depends(require_manage_config)):
+async def delete_dye(dye_id: str, claims=Depends(require_manage_config)):
     """Removes a dye and every player's unlock of it."""
     if not any(d["dye_id"] == dye_id for d in manager.get_dye_catalog()):
         raise HTTPException(status_code=404, detail="Unknown dye")
     removed = manager.remove_dye(dye_id)
+    panel_action(claims, "dye removed", f"Removed the dye {dye_id}")
     return {**_catalog(), "unlocks_removed": removed}

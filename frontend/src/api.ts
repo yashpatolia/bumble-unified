@@ -1,4 +1,4 @@
-import type { BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, FilterLogEntry, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
+import type { LogEntry, BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, FilterLogEntry, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
 
 function token(): string | null {
   return localStorage.getItem('token')
@@ -36,6 +36,10 @@ export async function startGuestSession(): Promise<void> {
 }
 
 export const api = {
+  logs: (filters: Record<string, string>) => {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString()
+    return req<{ entries: LogEntry[]; more: boolean; kinds: string[] }>(`/api/logs?${query}`)
+  },
   me: () => req<Me>('/api/me'),
 
   bots: () => req<Record<string, GuildStatus>>('/api/bots'),

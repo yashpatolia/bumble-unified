@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from config import GUILD_CONFIGS
 from db import manager
 from lib import shared_settings
+from lib.botlog import panel_action
 from web.auth import can_manage_config, can_manage_filter, require_auth
 from web.ipc_client import ipc_get
 
@@ -72,6 +73,15 @@ async def update_settings(body: SettingsBody, claims=Depends(require_auth)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     name = claims.get("name", "unknown")
+    for label, key, new in (("censored words", "censor", censor), ("auto mute list", "automute", automute)):
+        if new is not None:
+            old = set(shared_settings.get_censor_words() if key == "censor" else shared_settings.get_automute_words())
+            added, removed = sorted(set(new["words"]) - old), sorted(old - set(new["words"]))
+            if added or removed:
+                changes = [f"{verb} {', '.join(words)}" for verb, words in (("added", added), ("removed", removed)) if words]
+                panel_action(claims, "word list", f"Changed the {label}: {'; '.join(changes)}")
+    if muted is not None:
+        panel_action(claims, "muted role", f"Set the muted role to {muted['role_id'] or 'off'}")
     if censor is not None:
         manager.set_setting("censor", censor, name)
         shared_settings.invalidate("censor")

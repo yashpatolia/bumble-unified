@@ -11,6 +11,7 @@ from config import GuildConfig
 from db import manager
 from lib import relay_to_other_guilds
 from lib.automute import auto_mute
+from lib.botlog import log
 from lib.censor import is_automute, is_filtered
 from lib.avatar import mc_avatar_url
 from lib.chat_text import one_line
@@ -51,6 +52,7 @@ class GuildBridge(commands.Cog):
                 ):
                     player, action = message.rsplit(" ", 1)
                     presence.add(self.client.bridge, config.key, player, action == "joined.")
+                    log("online", action.rstrip("."), message.rstrip("."), guild=config.key, actor=player, source="game")
                     return
 
                 logging.debug(f"[MC/{config.short_name}] {username}: {message}")
@@ -70,6 +72,8 @@ class GuildBridge(commands.Cog):
                 all_bot_usernames = {cfg.mc_username for cfg in self.client.guild_configs.values()}
                 if sender in all_bot_usernames:
                     return
+
+                log("chat", chat_type.lower(), match.group("message").strip(), guild=config.key, actor=sender, source="game")
 
                 webhook = self.client.officer if chat_type == "Officer" else self.client.bridge
                 discord_text, ping_ids = resolve_mentions(self.client, match.group("message").strip())
@@ -172,6 +176,9 @@ class GuildBridge(commands.Cog):
             embed = discord.Embed(description="Message too long to send!", colour=discord.Color.dark_red())
             webhook.send(embed=embed)
             return
+
+        log("chat", "officer" if chat_state == "oc" else "guild", command_check or "(attachment)",
+            actor=ign, source="discord")
 
         # Send to all guild bots, unless the chat filter blocks it (it stays in Discord)
         filtered = is_filtered(command_check)

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from config import GUILD_CONFIGS, VERSION
 from db import manager
+from lib.botlog import panel_action
 from lib import guild_settings
 from web.auth import require_auth, require_manage_config
 from web.ipc_client import ipc_post_json
@@ -110,6 +111,7 @@ async def update_config(key: str, body: ConfigBody, claims=Depends(require_manag
     changed = [tab for tab, fields in TAB_FIELDS.items() if any(old_view[f] != new_view[f] for f in fields)]
     if changed:
         manager.set_tab_updates(key, changed, claims.get("name", "unknown"))
+        panel_action(claims, "config", f"Changed the {', '.join(changed)} settings", guild=key)
     if roles_changed:
         try:
             await ipc_post_json("/sync-roles", {"guild_key": key})  # apply the new mapping to linked members now

@@ -9,6 +9,7 @@ import discord
 
 from config import EXEC_ROLE, GUILD_CONFIGS, OFFICER_CHANNEL_ID
 from db import manager
+from lib.botlog import log
 
 _CONFIRM_SECONDS = 6
 _in_flight: set = set()
@@ -55,6 +56,8 @@ class AcceptButton(discord.ui.DynamicItem[discord.ui.Button],
             embed = interaction.message.embeds[0]
             embed.set_footer(text=f"Accepted by {interaction.user.display_name}")
             await interaction.message.edit(embed=embed, view=None)
+            await asyncio.to_thread(log, "actions", "accept button", f"Accepted {self.ign} into {config.short_name}",
+                                    guild=self.key, actor=interaction.user.name, target=self.ign, source="discord")
             if state.logs:
                 audit = discord.Embed(colour=discord.Colour.dark_green(),
                                       description=f"{interaction.user.mention} accepted `{self.ign}` into {config.short_name}")

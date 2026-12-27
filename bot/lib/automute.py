@@ -10,6 +10,7 @@ import discord
 
 from config import EXEC_ROLE, GUILD_CONFIGS, OFFICER_CHANNEL_ID
 from db import manager
+from lib.botlog import log as panel_log
 from lib.filter_log import record_filtered
 
 _DURATION = "1h"
@@ -66,6 +67,8 @@ class UnmuteButton(discord.ui.DynamicItem[discord.ui.Button],
         embed = interaction.message.embeds[0]
         embed.colour = discord.Colour.dark_grey()
         embed.set_footer(text=f"Unmuted by {interaction.user.display_name}")
+        await asyncio.to_thread(panel_log, "actions", "unmute button", f"Undid the auto mute of {self.ign}",
+                                guild=self.key, actor=interaction.user.name, target=self.ign, source="discord")
         await interaction.message.edit(embed=embed, view=None)
         if state.logs:
             audit = discord.Embed(colour=discord.Colour.dark_magenta(),

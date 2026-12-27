@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from config import GUILD_CONFIGS
+from lib.botlog import panel_action
 from web.auth import require_manage_members
 from web.ipc_client import ipc_post_json
 
@@ -27,10 +28,14 @@ def _check_key(key: str) -> None:
 @router.post("/{key}/members/{ign}/kick")
 async def kick_member(key: str, ign: str, body: KickBody, claims=Depends(require_manage_members)):
     _check_key(key)
-    return await ipc_post_json(f"/guild/{key}/kick", {"ign": ign, "reason": body.reason, "actor": claims.get("name", "unknown")})
+    result = await ipc_post_json(f"/guild/{key}/kick", {"ign": ign, "reason": body.reason, "actor": claims.get("name", "unknown")})
+    panel_action(claims, "kick", f"Kicked {ign}: {body.reason or 'no reason given'}", guild=key, target=ign)
+    return result
 
 
 @router.post("/{key}/invite")
 async def invite_player(key: str, body: InviteBody, claims=Depends(require_manage_members)):
     _check_key(key)
-    return await ipc_post_json(f"/guild/{key}/invite", {"ign": body.ign, "actor": claims.get("name", "unknown")})
+    result = await ipc_post_json(f"/guild/{key}/invite", {"ign": body.ign, "actor": claims.get("name", "unknown")})
+    panel_action(claims, "invite", f"Invited {body.ign}", guild=key, target=body.ign)
+    return result

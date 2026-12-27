@@ -4,6 +4,7 @@ import math
 import discord
 from discord.ext import commands
 from discord import app_commands
+from lib.botlog import log
 from config import BOT_ROLE, GUILD_CONFIGS, EXEC_ROLE
 from db import manager
 from lib.guild_settings import get_rank_requirements
@@ -74,6 +75,8 @@ class AcceptButton(discord.ui.DynamicItem[discord.ui.Button], template=r"apply:a
         state.bot.chat(f"/guild invite {self.ign}")
         await asyncio.sleep(0.75)
         reply = state.guild_invite or "No response received."
+        await asyncio.to_thread(log, "actions", "application accepted", f"Accepted {self.ign}'s application: {reply}",
+                                guild=self.key, actor=interaction.user.name, target=self.ign, source="discord")
         state.guild_invite = None
         self.item.disabled = True
         self.item.label = "Invite sent"

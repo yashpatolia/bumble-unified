@@ -130,6 +130,7 @@ bumble-unified/
     │   │   ├── guild_members.py# GuildMembersQueries — roster + stats (`guild_members`)
     │   │   ├── panel_users.py  # PanelUsersQueries — web panel access control (`panel_users`)
     │   │   ├── profile_levels.py # ProfileLevelQueries: daily level of each profile (`profile_level_history`)
+    │   │   ├── logs.py         # LogQueries: the panel Logs page (`bot_logs`)
     │   │   ├── api_usage.py    # ApiUsageQueries — Hypixel call logging (`api_calls`)
     │   │   ├── message_counts.py # MessageCountsQueries: per-player message counts/leaderboard (`message_counts`)
     │   │   ├── settings.py     # SettingsQueries: shared panel settings, one JSON value per key (`bot_settings`)
@@ -404,6 +405,12 @@ bumble-unified/
 - `GET /api/bots/api-usage` (`require_auth`, cached 30s) — combines local `api_calls` counts (`manager.get_api_call_counts()`) with live Hypixel key usage (`fetch_key_info()`).
 - `GET /api/bots/{key}/leaderboard` (`require_auth`) — message-count leaderboard for `lifetime` / `month` / `week`, backed by `manager.get_message_leaderboard()`.
 
+### Panel logs (`lib/botlog.py`, `web/routes/logs.py`, `pages/Logs.tsx`)
+- `bot_logs` (migration 039, backfilled from `member_events` and `filter_log`) is the one searchable log behind `/logs`. Write with `lib/botlog.py::log(category, kind, message, guild=, actor=, target=, source=)`, or `panel_action()` from web routes; both never raise. Categories: `chat`, `online`, `members`, `moderation`, `actions`, `filter`, `dyes`, `system`.
+- **Anything new that posts to Discord or changes something from the panel must also write here.** Slash commands are covered by `cogs/tasks/command_log.py` (`on_app_command_completion`). Panel kicks, invites and the chat toggle are logged by the web routes, not by `bot_ipc._audit`, so they appear once.
+- `chat` and `online` entries are pruned after 90 days; the rest are kept.
+- `GET /api/logs` needs a staff permission (`web/auth.py::can_view_logs`, never guests, since it holds officer chat); the `filter` category also needs Manage Filter. Filters: category, guild, source, kind, text search, date range, `before` (id) for older pages.
+
 ### `web/routes/users.py`
 - CRUD for the `panel_users` table: list, create, update permissions, delete.
 - Listing is open to any signed-in viewer; changes require admin. Self-demotion and self-deletion are blocked.
@@ -445,7 +452,7 @@ bumble-unified/
 - `GuildLeaderboard.tsx` - a Levels view (fastest climbers over 7/30/90 days, highest level) and a Messages view (all time / month / week).
 - `GlobalSettings.tsx` - settings shared by both guilds (extra censored words, muted role, dye catalog with emoji picker/upload), reached from the sidebar's Tools section.
 - `GuildConfig.tsx` - per-guild Config tab: rank requirement inputs (with live validation and a members-per-level-band count) and the Needs attention thresholds, with a preview of how many members the draft would flag. Everyone can view it; inputs are disabled without Manage Config. Each attention field shows its default in its description. Two more cards set the message-count colour tiers for the Members page, one for the last 90 days and one for all time (red/yellow/green/blue/white start at N messages, anything below red is dark red; defaults 10/100/250/500/1000 for 90 days and 50/500/1250/2500/5000 for all time), each with a members-per-tier count.
-- `Admin.tsx` - Hypixel API usage meters (visible to everyone, read-only) and a link to Users.
+- `Admin.tsx` - Hypixel API usage meters (visible to everyone, read-only).
 - `Users.tsx` - panel users table; visible to everyone, with add/edit/remove only for admins. Hierarchy: owner > admin > everyone else; only the owner can grant or revoke Admin or change an admin/owner (enforced in `web/routes/users.py`). Guests see Discord IDs hidden.
 - `Dyes.tsx` - a player's own dye profile (`GET /api/dyes/me`), IGN search for others, the full catalog (your own dyes are clickable to pick the Discord colour role), then a "Recently dropped" feed, locked dyes desaturated alongside their odds. Dye artwork is hotlinked from the Hypixel Skyblock wiki (`https://hypixelskyblock.minecraft.wiki/images/{Dye_Name}.png`), an external dependency worth knowing about. A dye with no wiki image (some are renamed there, see `WIKI_NAMES`) falls back to its Discord emoji, then a block of its colour.
 

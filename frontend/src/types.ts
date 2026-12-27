@@ -188,6 +188,18 @@ export interface GuildConfigData {
   tab_updates: Partial<Record<'ranks' | 'activity' | 'bot', { by: string; at: string }>>
 }
 
+export interface LogEntry {
+  id: number
+  created_at: string
+  category: string
+  kind: string
+  guild_key: string | null
+  source: 'game' | 'discord' | 'panel' | 'bot'
+  actor: string | null
+  target: string | null
+  message: string
+}
+
 export interface FilterLogEntry {
   id: number
   created_at: string

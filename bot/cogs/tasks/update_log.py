@@ -10,6 +10,7 @@ import discord
 from discord.ext import commands
 
 from db import manager
+from lib.botlog import log
 
 _SETTING = "update_log"  # bot_settings: {"commit": "<last announced commit>"}
 _REPO = Path(__file__).resolve().parents[3]
@@ -86,6 +87,7 @@ class UpdateLog(commands.Cog):
                 embed = discord.Embed(title="Bot updated", description=bullets, color=discord.Color.blurple())
                 embed.set_footer(text=head[:7])
                 await asyncio.to_thread(self.client.officer.send, embed=embed)
+                await asyncio.to_thread(log, "system", "update", bullets)
             # Saved only after a successful send, so a failed post is retried on the next start.
             manager.set_setting(_SETTING, {"commit": head}, "bot")
         except Exception:

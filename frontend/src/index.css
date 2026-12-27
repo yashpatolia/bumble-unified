@@ -268,6 +268,14 @@ tbody tr:hover td { background: var(--surface-2); }
 .rank-pill { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px; background: var(--bg); color: var(--text-2); font-weight: 700; font-size: 12.5px; }
 .rank-pill.top { background: var(--accent-soft); color: var(--accent-ink); }
 
+/* ── Logs ── */
+.log-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.log-filters .form-input { width: auto; }
+.log-filters .log-search { flex: 1; min-width: 220px; }
+.log-date { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; }
+.log-name { border: 0; background: none; padding: 0; font-weight: 600; white-space: nowrap; }
+.log-name:hover { text-decoration: underline; }
+
 /* ── Needs attention ── */
 .attn { display: flex; gap: 12px; align-items: center; padding: 11px 20px; border-top: 1px solid var(--border); transition: background 0.15s; }
 .attn:first-child { border-top: 0; }

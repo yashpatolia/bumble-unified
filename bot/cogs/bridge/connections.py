@@ -9,6 +9,7 @@ from discord.ext import commands
 from javascript import Once, On
 from config import GuildConfig, API_KEY, FALLBACK_VERSION
 from db import manager
+from lib.botlog import log
 from lib.get_username import get_username
 from lib.mutes import sync_from_api as sync_mutes_from_api
 from lib.offload import offload
@@ -92,6 +93,8 @@ class GuildConnections(commands.Cog):
                 color=discord.Color.dark_green(),
             )
             offload(f"sys-{config.key}", self.client.bridge.send, embed=embed)
+            offload(f"sys-{config.key}", log, "system", "connected",
+                    f"Bot connected to {config.mc_options['host']} ({state.version})", guild=config.key)
 
         @On(state.bot, "end")
         def on_end(this, event) -> None:
@@ -104,6 +107,7 @@ class GuildConnections(commands.Cog):
                     color=discord.Color.dark_gray(),
                 )
                 offload(f"sys-{config.key}", self.client.bridge.send, embed=embed)
+                offload(f"sys-{config.key}", log, "system", "stopped", "Bot stopped manually", guild=config.key)
                 return
 
             now = time.time()
@@ -127,6 +131,9 @@ class GuildConnections(commands.Cog):
                 description += f"\nKept disconnecting, so reconnecting on **{FALLBACK_VERSION}** instead."
             embed = discord.Embed(description=description, color=discord.Color.orange())
             offload(f"sys-{config.key}", self.client.bridge.send, embed=embed)
+            note = f", falling back to {FALLBACK_VERSION}" if fell_back else ""
+            offload(f"sys-{config.key}", log, "system", "disconnected",
+                    f"Bot disconnected ({event}){note}", guild=config.key)
 
             async def reconnect():
                 await asyncio.sleep(5)
