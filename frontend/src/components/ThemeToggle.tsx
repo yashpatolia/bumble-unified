@@ -1,12 +1,13 @@
-import { useTheme } from '../theme'
-import { MoonIcon, SunIcon } from './icons'
+import { NEXT_THEME, useTheme } from '../theme'
+import { ContrastIcon, MoonIcon, SunIcon } from './icons'
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme()
-  const next = theme === 'light' ? 'dark' : 'light'
+  const next = NEXT_THEME[theme]
+  const Icon = { light: SunIcon, gray: ContrastIcon, dark: MoonIcon }[next] // shows where a click goes
   return (
     <button className="icon-btn" onClick={toggle} title={`Switch to ${next} mode`} aria-label={`Switch to ${next} mode`}>
-      {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+      <Icon />
     </button>
   )
 }

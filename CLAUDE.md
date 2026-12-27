@@ -55,7 +55,7 @@ Project-specific rules on top of that prompt:
 - Owner taste: black and white, in the style of the Cloudflare dashboard (near-black surfaces, hairline borders, a tight sans). Amber/gold accents, blueprint, newspaper/broadsheet, terminal-green, and purple-gradient looks are all considered default AI picks, so avoid them.
 - Define the whole look as CSS variables (colors, fonts, spacing, radii) in one place so a theme change is a token change.
 - Icons come from inline SVG or a real icon library, never Unicode emoji or dingbat glyphs.
-- The chosen direction is **Mono**: black and white, one sans (Geist, with Geist Mono for commands and typed words), 10px cards, colour only for status and chat tiers. Dark is the default; light is available from the toggle. All colours are tokens at the top of `frontend/src/index.css` (`:root[data-theme='light'|'dark']`); components only use tokens, never raw hex. New exploration of other looks should happen as throwaway static pages, not inside `frontend/`.
+- The chosen direction is **Mono**: black and white, one sans (Geist, with Geist Mono for commands and typed words), 10px cards, colour only for status and chat tiers. Dark is the default; gray (a softer dark) and light are available from the toggle. All colours are tokens at the top of `frontend/src/index.css` (`:root[data-theme='light'|'gray'|'dark']`); components only use tokens, never raw hex. New exploration of other looks should happen as throwaway static pages, not inside `frontend/`.
 - Admin clarity comes first: status before decoration, a "Needs attention" list, scannable tables. Decoration (motion, backgrounds) must never compete with the data.
 - This is an ops panel: keep status signals (online/offline, danger) legible even in a highly stylized theme.
 
@@ -414,7 +414,7 @@ bumble-unified/
 - `frontend/src/api.ts` centralizes all `fetch()` calls to the backend; `frontend/src/types.ts` holds shared TS types (`Me`, etc.).
 
 ### `frontend/src/theme.tsx` + `components/ThemeToggle.tsx`
-- `ThemeProvider`/`useTheme()` hold `light | dark`, set `data-theme` on `<html>`, and persist to `localStorage.theme`. An inline script in `frontend/index.html` sets the attribute before first paint (initial value: saved choice, else dark), so there is no flash. `ThemeToggle` is the sun/moon icon button used in the sidebar, mobile bar and login page.
+- `ThemeProvider`/`useTheme()` hold `light | gray | dark`, set `data-theme` on `<html>`, and persist to `localStorage.theme`. An inline script in `frontend/index.html` sets the attribute before first paint (initial value: saved choice, else dark), so there is no flash. `ThemeToggle` is the icon button that cycles light, gray, dark, used in the sidebar, mobile bar and login page.
 
 ### `frontend/src/components/AppShell.tsx`
 - Layout: fixed left sidebar (wordmark, BK/BU guild switcher with live connected dots, per-guild Overview/Members/Leaderboard, Tools: Dyes, Global settings, Admin and Users, a Bot health card, user chip with theme toggle and logout) plus `<main>` rendering the page via `<Outlet/>`. The switcher remembers the last guild in `localStorage.last_guild` so tool pages keep your place. Below 860px the sidebar becomes a slide-in drawer opened from a top bar.

@@ -114,6 +114,15 @@ export function MoonIcon(p: IconProps) {
   )
 }
 
+export function ContrastIcon(p: IconProps) {
+  return (
+    <svg {...base} {...p}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function MenuIcon(p: IconProps) {
   return (
     <svg {...base} {...p}>

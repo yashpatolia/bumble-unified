@@ -1,4 +1,4 @@
-/* Mono: black and white admin theme. Every colour comes from the tokens below, so light/dark
+/* Mono: black and white admin theme. Every colour comes from the tokens below, so light/gray/dark
    (and any future retheme) is a token change, not a component change. Colour is kept for status. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -58,6 +58,35 @@
   --tier-5: #ffffff;
   --btn-solid: #ededed;
   --btn-solid-text: #000000;
+  color-scheme: dark;
+}
+
+:root[data-theme='gray'] {
+  --bg: #1c1c1e;
+  --surface: #242427;
+  --surface-2: #2b2b2f;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #ededee;
+  --text-2: #a1a1a8;
+  --accent: #ededee;
+  --accent-ink: #ffffff;
+  --accent-soft: #343438;
+  --good: #79c294;
+  --good-soft: #26392f;
+  --warn: #d8aa85;
+  --warn-soft: #3f3229;
+  --danger: #e39a8d;
+  --danger-soft: #442d29;
+  --shadow: none;
+  --tier-0: #c0564e;
+  --tier-1: #e86a50;
+  --tier-2: #d9a441;
+  --tier-3: #55b872;
+  --tier-4: #5aa9e6;
+  --tier-5: #ffffff;
+  --btn-solid: #ededee;
+  --btn-solid-text: #1c1c1e;
   color-scheme: dark;
 }
 

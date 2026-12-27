@@ -12,7 +12,7 @@
       (function () {
         try {
           var t = localStorage.getItem('theme')
-          if (t !== 'light' && t !== 'dark') t = 'dark'
+          if (t !== 'light' && t !== 'gray' && t !== 'dark') t = 'dark'
           document.documentElement.setAttribute('data-theme', t)
         } catch (e) { document.documentElement.setAttribute('data-theme', 'dark') }
       })()
