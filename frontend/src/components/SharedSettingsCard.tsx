@@ -27,7 +27,7 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
       <div className="attn-fields">
         <WordList id="censor-words" label="Extra censored words" field="censor_words" words={data.censor_words}
           canEdit={canEdit} onSaved={setData}>
-          Added to the built-in list. Words of 5 letters or more also match inside longer words; shorter ones match whole words only. Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Separate entries with commas; an entry can be a phrase with spaces, which matches as whole words.
+          Words of 5 letters or more also match inside longer words; shorter ones, and the common swear words the list started with, match whole words only. Matches are masked in the panel's guild chat, and messages containing one are not relayed to the other guild or sent from Discord into the game (they still show in Discord). Separate entries with commas; an entry can be a phrase with spaces, which matches as whole words.
         </WordList>
         <WordList id="automute-words" label="Auto mute list" field="automute_words" words={data.automute_words}
           canEdit={canEdit} onSaved={setData}>

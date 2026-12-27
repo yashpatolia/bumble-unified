@@ -10,7 +10,7 @@ from db import manager
 
 CACHE_SECONDS = 20
 
-CENSOR_DEFAULTS = {"words": []}  # extra words on top of lib/censor.py's built-in list
+CENSOR_DEFAULTS = {"words": []}  # migration 038 seeds the starting words
 MUTED_ROLE_DEFAULT = "1584685023477633214"  # Discord role for guild-muted members
 
 _WORD_RE = re.compile(r"^(?=.{2,50}$)[a-z0-9]+(?: [a-z0-9]+)*$")  # a word or a phrase
@@ -64,6 +64,6 @@ def validate_censor(words) -> dict:
             raise ValueError(f"'{w}': entries are 2-50 letters, digits and spaces")
         if w not in cleaned:
             cleaned.append(w)
-    if len(cleaned) > 200:
-        raise ValueError("At most 200 entries per list")
+    if len(cleaned) > 250:
+        raise ValueError("At most 250 entries per list")
     return {"words": sorted(cleaned)}  # plain order: a phrase's spaces count, so "a b" sorts before "ab"
