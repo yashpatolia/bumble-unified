@@ -106,7 +106,7 @@ class GuildMembersQueries(BaseQueries):
                     insert_event(cur, guild_key, m['ign'], "joined", m.get('uuid') or None, {"seen": "roster sync"})
 
     def rename_member(self, guild_key: str, old_ign: str, new_ign: str, uuid: str) -> bool:
-        """Moves a member's roster row, history, excuse and name cache to their new Minecraft name.
+        """Moves a member's roster row, history and name cache to their new Minecraft name.
         Returns False (changing nothing) if the new name already belongs to a different player."""
         with self._cursor() as cur:
             different = old_ign.lower() != new_ign.lower()
@@ -132,10 +132,6 @@ class GuildMembersQueries(BaseQueries):
                 (new_ign, guild_key, uuid, old_ign),
             )
             cur.execute("UPDATE message_counts SET ign = %s WHERE guild_key = %s AND uuid = %s", (new_ign, guild_key, uuid))
-            cur.execute(
-                "UPDATE excused_members SET ign = %s WHERE guild_key = %s AND LOWER(ign::TEXT) = LOWER(%s)",
-                (new_ign, guild_key, old_ign),
-            )
             cur.execute("UPDATE users SET ign = %s WHERE uuid = %s", (new_ign, uuid))
             if different:
                 insert_event(cur, guild_key, new_ign, "renamed", uuid, {"from": old_ign, "to": new_ign})
@@ -241,15 +237,14 @@ class GuildMembersQueries(BaseQueries):
 
     def get_average_level_trend(self, guild_key: str, days: int = 30, exclude_igns: tuple = ()) -> list:
         """Returns [(day_start_unix, avg_level, member_count), ...] oldest first, one entry per UTC day
-        for the last `days` days. Each day averages every current member's latest snapshot recorded
+        for the last `days` days (0 = since the first snapshot). Each day averages every current member's latest snapshot recorded
         before that day ended; members with no snapshot yet that day are left out (history only
         starts once a member has been refreshed), so member_count shows how complete the point is.
         `exclude_igns` (any case) drops accounts such as the guild bots from the average."""
         now = int(_time.time())
         today_start = now - (now % 86400)
-        first_day = today_start - (days - 1) * 86400
         # Look 30 days before the window so members refreshed less often still have a baseline.
-        since = first_day - 30 * 86400
+        since = today_start - (days - 1) * 86400 - 30 * 86400 if days else 0
         with self._cursor() as cur:
             cur.execute(
                 "SELECT h.ign::TEXT, h.level, h.recorded_at FROM guild_member_level_history h "
@@ -263,19 +258,24 @@ class GuildMembersQueries(BaseQueries):
         by_member: dict = {}
         for ign, level, recorded_at in rows:
             by_member.setdefault(ign, []).append((recorded_at, level))
+        if days:
+            first_day = today_start - (days - 1) * 86400
+        elif rows:
+            first_day = rows[0][2] - (rows[0][2] % 86400)  # rows are ordered by recorded_at
+        else:
+            return []
         points = []
-        for i in range(days):
-            day_start = first_day + i * 86400
+        seen = dict.fromkeys(by_member, 0)  # snapshots already passed, per member
+        for day_start in range(first_day, today_start + 1, 86400):
             day_end = day_start + 86400
             levels = []
-            for snaps in by_member.values():
-                latest = None
-                for recorded_at, level in snaps:
-                    if recorded_at >= day_end:
-                        break
-                    latest = level
-                if latest is not None:
-                    levels.append(latest)
+            for ign, snaps in by_member.items():
+                i = seen[ign]
+                while i < len(snaps) and snaps[i][0] < day_end:
+                    i += 1
+                seen[ign] = i
+                if i:
+                    levels.append(snaps[i - 1][1])
             if levels:
                 points.append((day_start, sum(levels) / len(levels), len(levels)))
         return points

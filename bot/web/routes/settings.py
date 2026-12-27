@@ -46,6 +46,14 @@ async def discord_roles(_=Depends(require_auth)):
     return data if data is not None else {"roles": [], "offline": True}
 
 
+@router.get("/filter-log")
+async def filter_log(claims=Depends(require_auth)):
+    """The last 50 filtered and auto-muted messages, newest first. Needs Manage Filter."""
+    if not can_manage_filter(claims):
+        raise HTTPException(status_code=403, detail="Manage filter access not permitted")
+    return {"entries": [{**e, "created_at": e["created_at"].isoformat()} for e in manager.get_filter_log(50)]}
+
+
 @router.get("")
 async def get_settings(_=Depends(require_auth)):
     return _view()

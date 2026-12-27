@@ -291,6 +291,8 @@ tbody tr:hover td { background: var(--surface-2); }
 .dye-swatch { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 8px 12px; text-align: center; transition: border-color 0.15s, transform 0.2s; }
 .dye-swatch:not(.locked):hover { border-color: var(--accent); transform: translateY(-2px); }
 .dye-swatch.locked { opacity: 0.5; }
+button.dye-swatch { font: inherit; color: inherit; width: 100%; cursor: pointer; }
+.dye-swatch.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .dye-swatch.locked .dye-icon { filter: grayscale(1); }
 .dye-icon-frame { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; margin: 0 auto 8px; }
 .dye-icon { width: 34px; height: 34px; image-rendering: pixelated; }

@@ -52,7 +52,6 @@ export interface GuildMember {
   messages_90d: number
   messages_total: number
   is_bot?: boolean
-  excused?: { reason: string | null; until: string | null; by: string | null } | null
   level_gain_90d: number | null
   level_gain_days: number | null
 }
@@ -95,6 +94,8 @@ export interface Dye {
   weight: number
   odds: string
   unlocked: boolean
+  emoji_id?: string | null
+  has_role?: boolean
 }
 
 export interface DyeProfile {
@@ -104,6 +105,7 @@ export interface DyeProfile {
   discord_name?: string | null
   discord_avatar?: string | null
   dyes?: Dye[]
+  selected_dye_id?: string | null
 }
 
 export interface DyeSearchResult {
@@ -124,6 +126,7 @@ export interface DyeDrop {
   ign: string
   discord_name: string | null
   discord_avatar: string | null
+  emoji_id?: string | null
 }
 
 export interface LevelTrendPoint {
@@ -161,6 +164,7 @@ export interface DiscordRole {
   server: string
   color: string | null
   assignable: boolean
+  selectable?: boolean // false for the "!" divider role and everything above it
 }
 
 export type ActivityTiers = Record<'red' | 'yellow' | 'green' | 'blue' | 'white', number>
@@ -181,8 +185,18 @@ export interface GuildConfigData {
   minecraft_version: string
   minecraft_version_default: string
   minecraft_versions: string[]
-  updated_by: string | null
-  updated_at: string | null
+  tab_updates: Partial<Record<'ranks' | 'activity' | 'bot', { by: string; at: string }>>
+}
+
+export interface FilterLogEntry {
+  id: number
+  created_at: string
+  guild_key: string | null
+  player: string
+  source: 'game' | 'discord'
+  chat: 'guild' | 'officer'
+  message: string
+  action: 'blocked' | 'muted' | 'mute_failed' | 'mute_skipped'
 }
 
 export interface SharedSettings {
@@ -245,6 +259,12 @@ export interface MemberHistoryPoint {
   slayer_total: number | null
 }
 
+export interface MemberProfile {
+  id: string
+  name: string
+  history: { t: string; level: number }[]
+}
+
 export interface MemberDetail {
   ign: string
   rank: string
@@ -258,8 +278,8 @@ export interface MemberDetail {
   messages_total: number | null
   dyes_owned: number | null
   dyes_total: number
-  excused: { reason: string | null; until: string | null; by: string | null } | null
   history: MemberHistoryPoint[]
+  profiles: MemberProfile[]
   events: MemberEvent[]
   joined_at: string | null
   tracked_since: string | null

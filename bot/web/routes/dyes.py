@@ -13,8 +13,14 @@ from web.ipc_client import ipc_get, ipc_post_json
 router = APIRouter(prefix="/api/dyes", tags=["dyes"])
 
 
+def _emoji_ids() -> dict:
+    """{dye_id: Discord emoji id}, the fallback picture for dyes the wiki has no image of."""
+    return {d["dye_id"]: str(d["emoji_id"]) for d in manager.get_dye_catalog() if d["emoji_id"]}
+
+
 def _build_profile(uuid: str, ign: str, discord_name, discord_avatar) -> dict:
     unlocked = set(manager.get_unlocked_dyes(uuid))
+    emojis, roles = _emoji_ids(), manager.get_dye_roles()
     dyes = [
         {
             "dye_id": dye_id,
@@ -23,6 +29,8 @@ def _build_profile(uuid: str, ign: str, discord_name, discord_avatar) -> dict:
             "weight": weight,
             "odds": f"1 in {round(100 / weight):,}",
             "unlocked": dye_id in unlocked,
+            "emoji_id": emojis.get(dye_id),
+            "has_role": dye_id in roles,
         }
         for dye_id, dye_name, weight, hex_color in manager.get_all_dyes()
     ]
@@ -44,7 +52,26 @@ async def get_my_dyes(claims=Depends(require_auth)):
     if row is None:
         return {"linked": False}
     ign, discord_name, uuid = row
-    return _build_profile(uuid, ign, discord_name or claims.get("name"), claims.get("avatar"))
+    current = await ipc_get(f"/dye-role/{int(claims['sub'])}")  # None while the bot is offline
+    return {
+        **_build_profile(uuid, ign, discord_name or claims.get("name"), claims.get("avatar")),
+        "selected_dye_id": (current or {}).get("dye_id"),
+    }
+
+
+class SelectBody(BaseModel):
+    dye_id: str
+
+
+@router.post("/select")
+async def select_dye(body: SelectBody, claims=Depends(require_auth)):
+    """Gives the caller's own Discord account the colour role of a dye they have unlocked."""
+    row = None if is_guest(claims) else manager.get_user_by_discord(int(claims["sub"]))
+    if row is None:
+        raise HTTPException(status_code=403, detail="Sign in with a linked Discord account to pick a dye")
+    if body.dye_id not in manager.get_unlocked_dyes(row[2]):
+        raise HTTPException(status_code=403, detail="You have not unlocked that dye")
+    return await ipc_post_json("/dye-role", {"discord_id": int(claims["sub"]), "dye_id": body.dye_id})
 
 
 @router.get("/search")
@@ -80,11 +107,13 @@ async def get_user_dyes(uuid: str, _=Depends(require_auth)):
 @router.get("/recent")
 async def get_recent_drops(_=Depends(require_auth)):
     rows = manager.get_recent_drops(limit=20)
+    emojis = _emoji_ids()
     return {
         "drops": [
             {
                 "dye_id": r[0],
                 "dye_name": r[1],
+                "emoji_id": emojis.get(r[0]),
                 "hex": r[2],
                 "unlocked_at": r[3].isoformat() if r[3] else None,
                 "uuid": r[4],

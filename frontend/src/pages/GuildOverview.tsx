@@ -25,6 +25,7 @@ export default function GuildOverviewPage() {
   const [members, setMembers] = useState<GuildMember[] | null>(null)
   const [activity, setActivity] = useState<ActivityPoint[] | null>(null)
   const [trendDays, setTrendDays] = useState(30)
+  const [activityRange, setActivityRange] = useState(1)
   const [settings, setSettings] = useState<AttentionSettings>(DEFAULT_ATTENTION)
   const [togglingChat, setTogglingChat] = useState(false)
   const [trend, setTrend] = useState<LevelTrendPoint[] | null>(null)
@@ -35,8 +36,8 @@ export default function GuildOverviewPage() {
   }
   usePolling(fetchOverview, 15_000, [key])
   usePolling(() => {
-    if (key) api.guildActivity(key).then(r => setActivity(r.points)).catch(() => setActivity([]))
-  }, 120_000, [key])
+    if (key) api.guildActivity(key, activityRange).then(r => setActivity(r.points)).catch(() => setActivity([]))
+  }, 120_000, [key, activityRange])
 
   useEffect(() => {
     if (!key) return
@@ -88,7 +89,7 @@ export default function GuildOverviewPage() {
     }
   }
 
-  const attention = useMemo(() => (members ? getAttention(members, settings).filter(i => i.id !== 'excused') : []), [members, settings])
+  const attention = useMemo(() => (members ? getAttention(members, settings).filter(i => i.id !== 'unlinked') : []), [members, settings])
   const stats = useMemo(() => {
     if (!members) return null
     const online = members.filter(m => m.online).length
@@ -160,10 +161,17 @@ export default function GuildOverviewPage() {
         <div className="stack">
           <div className="card reveal" style={{ '--i': 6 } as React.CSSProperties}>
             <div className="card-head">
-              <span className="card-title">Activity today</span>
-              <span className="card-sub">Members online, by hour</span>
+              <span className="card-title">Activity</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="card-sub">{activityRange === 1 ? 'Members online, by hour' : 'Most members online each day'}</span>
+                <span className="tabs">
+                  {([[1, '24h'], [30, '30d'], [90, '90d'], [0, 'All']] as const).map(([r, label]) => (
+                    <button key={r} className={`tab${activityRange === r ? ' active' : ''}`} onClick={() => { if (r !== activityRange) { setActivity(null); setActivityRange(r) } }}>{label}</button>
+                  ))}
+                </span>
+              </span>
             </div>
-            {activity == null ? <div className="chart-empty">Loading...</div> : <ActivityChart points={activity} />}
+            {activity == null ? <div className="chart-empty">Loading...</div> : <ActivityChart points={activity} range={activityRange} />}
           </div>
 
           <div className="card reveal" style={{ '--i': 7 } as React.CSSProperties}>
@@ -175,13 +183,13 @@ export default function GuildOverviewPage() {
                   return (
                     <span className="card-sub">
                       <b className="num" style={{ color: 'var(--text)' }}>{trend[trend.length - 1].avg.toFixed(2)}</b>{' '}
-                      <span className={delta >= 0 ? 'gain-up' : 'gain-down'}>{delta >= 0 ? '+' : ''}{delta.toFixed(2)}</span> in {trendDays} days
+                      <span className={delta >= 0 ? 'gain-up' : 'gain-down'}>{delta >= 0 ? '+' : ''}{delta.toFixed(2)}</span> {trendDays ? `in ${trendDays} days` : 'all time'}
                     </span>
                   )
                 })()}
                 <span className="tabs">
-                  {[30, 90].map(d => (
-                    <button key={d} className={`tab${trendDays === d ? ' active' : ''}`} onClick={() => setTrendDays(d)}>{d}d</button>
+                  {[30, 90, 0].map(d => (
+                    <button key={d} className={`tab${trendDays === d ? ' active' : ''}`} onClick={() => setTrendDays(d)}>{d ? `${d}d` : 'All'}</button>
                   ))}
                 </span>
               </span>

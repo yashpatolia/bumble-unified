@@ -10,6 +10,7 @@ import discord
 
 from config import EXEC_ROLE, GUILD_CONFIGS, OFFICER_CHANNEL_ID
 from db import manager
+from lib.filter_log import record_filtered
 
 _DURATION = "1h"
 _CONFIRM_SECONDS = 6
@@ -87,11 +88,15 @@ async def _post_log(client, embed: discord.Embed, button: UnmuteButton = None) -
         await asyncio.to_thread(client.officer.send, embed=embed)
 
 
-async def auto_mute(client, guild_key: str, ign: str, message: str) -> None:
+async def auto_mute(client, guild_key: str, ign: str, message: str, source: str = "game") -> None:
     """Guild-mutes `ign` for the message and logs it. `guild_key` is None for a Discord sender
     who is not a linked guild member: there is nobody to mute, so it is only logged."""
     quoted = discord.utils.escape_mentions(discord.utils.escape_markdown(message))
+    async def log(action: str) -> None:
+        await asyncio.to_thread(record_filtered, guild_key, ign, source, "guild", message, action)
+
     if guild_key is None:
+        await log("mute_skipped")
         await _post_log(client, discord.Embed(
             colour=discord.Colour.orange(), title="Auto mute skipped",
             description=f"`{ign}` is not a linked guild member.\n> {quoted}"))
@@ -99,11 +104,13 @@ async def auto_mute(client, guild_key: str, ign: str, message: str) -> None:
 
     request = (guild_key, ign.lower())
     if request in _in_flight:
+        await log("blocked")
         return
     _in_flight.add(request)
     try:
         # Never replace a running mute, which may be longer than this one.
         if await asyncio.to_thread(_is_muted, guild_key, ign):
+            await log("blocked")
             return
         config = GUILD_CONFIGS[guild_key]
         state = client.guilds_state[guild_key]
@@ -111,6 +118,7 @@ async def auto_mute(client, guild_key: str, ign: str, message: str) -> None:
         if state.connected:
             state.bot.chat(f"/guild mute {ign} {_DURATION}")
             confirmed = await _wait_until_muted(guild_key, ign, True)
+        await log("muted" if confirmed else "mute_failed")
 
         if confirmed:
             embed = discord.Embed(colour=discord.Colour.dark_purple(), title="Auto muted",

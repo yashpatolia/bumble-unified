@@ -59,7 +59,7 @@ Every guild chat message has a small chance to drop a dye. Each player's collect
 ### Web panel
 React panel with Discord login (and a read-only guest mode):
 - **Overview**: connection status, member count, live chat and online-member history.
-- **Members**: the full roster with level, 90-day level change, last login, chat activity, linked Discord account and "needs attention" flags (inactive, kick risk, stale stats). Staff can kick, invite, excuse members and link accounts.
+- **Members**: the full roster with level, 90-day level change, last login, chat activity, linked Discord account and "needs attention" flags (inactive, kick risk, stale stats). Staff can kick, invite and link accounts.
 - **Member pages**: level, Catacombs and slayer history charts, plus roster history.
 - **Leaderboard**: top and fastest-climbing levels, and message counts (all time, month, week).
 - **Config**: rank requirements, attention thresholds, activity tiers and Minecraft version per guild.

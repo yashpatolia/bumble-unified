@@ -54,7 +54,7 @@ function RoleSelect({ value, roles, offline, disabled, label, autoName, onChange
       <select className="form-input" style={{ width: 190 }} value={value} disabled={disabled} aria-label={label} title={value === '' ? (auto ? `Matched by name: ${auto.name}` : `No Discord role is named ${autoName}`) : undefined} onChange={e => onChange(e.target.value)}>
         <option value="">{auto ? auto.name : 'None'}</option>
         {value && !known && <option value={value}>Unknown role ({value})</option>}
-        {roles.filter(r => (r.assignable && r.id !== auto?.id) || r.id === value).map(r => <option key={r.id} value={r.id}>{r.name}{r.assignable ? '' : ' (bot cannot assign)'}</option>)}
+        {roles.filter(r => (r.assignable && r.selectable !== false && r.id !== auto?.id) || r.id === value).map(r => <option key={r.id} value={r.id}>{r.name}{r.assignable ? '' : ' (bot cannot assign)'}</option>)}
       </select>
       {selected && !selected.assignable && <span className="badge badge-warn" title="Move the bot's role above this role in Discord's role list">Too high</span>}
     </span>
@@ -202,6 +202,8 @@ export default function GuildConfig() {
 
   if (loadError) return <p className="error-text">{loadError}</p>
   if (!data) return <p className="text-muted">Loading...</p>
+
+  const lastChange = data.tab_updates[tab]
 
   // Highest rank first reads like a ladder; the lowest rank is the default.
   const ladder = [...rankDraft].map((r, i) => ({ ...r, i })).reverse()
@@ -442,9 +444,9 @@ export default function GuildConfig() {
       </div>
       )}
 
-      {data.updated_by && data.updated_at && (
+      {lastChange && (
         <p className="card-sub" style={{ marginTop: 14 }}>
-          Last changed by {data.updated_by} on {new Date(data.updated_at).toLocaleString()}.
+          Last changed by {lastChange.by} on {new Date(lastChange.at).toLocaleString()}.
         </p>
       )}
     </div>

@@ -68,7 +68,7 @@ export function MutedRoleCard({ canEdit }: { canEdit: boolean }) {
                 onChange={e => { setRoleId(e.target.value); setSaved(false) }}>
                 <option value="">Off (no role)</option>
                 {roleId && !selected && <option value={roleId}>Unknown role ({roleId})</option>}
-                {roles.filter(r => r.assignable || r.id === roleId).map(r => <option key={r.id} value={r.id}>{r.name}{r.assignable ? '' : ' (bot cannot assign)'}</option>)}
+                {roles.filter(r => (r.assignable && r.selectable !== false) || r.id === roleId).map(r => <option key={r.id} value={r.id}>{r.name}{r.assignable ? '' : ' (bot cannot assign)'}</option>)}
               </select>
             )}
             {selected && !selected.assignable && <span className="badge badge-warn" title="Move the bot's role above this role in Discord's role list">Too high</span>}

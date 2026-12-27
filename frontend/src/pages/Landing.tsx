@@ -70,7 +70,7 @@ export default function Landing() {
                 <div key={l}><div className="k-value num" style={{ fontSize: 26 }}>{v}</div><div className="k-sub">{l}</div></div>
               ))}
             </div>
-            <ActivityChart points={samplePoints()} />
+            <ActivityChart points={samplePoints()} range={1} />
           </div>
           <div className="card preview-attn reveal" style={{ '--i': 5 } as React.CSSProperties}>
             <div className="card-head" style={{ padding: '14px 18px 4px' }}><span className="card-title">Needs attention</span></div>

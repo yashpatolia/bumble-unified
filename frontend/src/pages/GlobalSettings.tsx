@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { DyeCatalogCard } from '../components/DyeCatalogCard'
+import { FilterLogCard } from '../components/FilterLogCard'
 import { MutedRoleCard } from '../components/MutedRoleCard'
 import { SharedSettingsCard } from '../components/SharedSettingsCard'
 
@@ -45,6 +46,7 @@ export default function GlobalSettings() {
       </div>
 
       {tab === 'chat' && <SharedSettingsCard canEdit={canEditFilter} />}
+      {tab === 'chat' && canEditFilter && <FilterLogCard />}
       {tab === 'mutes' && <MutedRoleCard canEdit={canEdit} />}
       {tab === 'dyes' && (
         <>

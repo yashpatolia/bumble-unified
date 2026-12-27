@@ -62,6 +62,8 @@ class MemberRefreshTask(commands.Cog):
             if level is None:
                 return
 
+            manager.record_profile_levels(uuid, stats["profiles"])
+
             manager.record_level_snapshot(
                 guild_key, ign, uuid, level,
                 catacombs_xp=stats.get("catacombs_xp"), slayer_xp=stats.get("slayer_xp"),

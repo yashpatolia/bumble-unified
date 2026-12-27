@@ -23,7 +23,7 @@ function warnTiers(members: GuildMember[], s: AttentionSettings) {
   const eligible = s.bottom_n > 0 ? new Set(withLevel.slice(0, s.bottom_n).map(m => m.ign)) : null
   const tiers = { kick: [] as GuildMember[], inactive: [] as GuildMember[], low: [] as GuildMember[] }
   for (const m of members) {
-    if (m.last_login == null || m.excused) continue
+    if (m.last_login == null) continue
     if (eligible && !eligible.has(m.ign)) continue
     const days = (Date.now() - m.last_login) / DAY_MS
     if (days > s.kick_risk_days) tiers.kick.push(m)
@@ -42,7 +42,6 @@ export function getAttention(members: GuildMember[], s: AttentionSettings = DEFA
     { id: 'inactive', label: `Inactive (${s.inactive_days}+ days)`, short: 'Inactive', tone: 'warn', members: tiers.inactive },
     { id: 'low-activity', label: `Low activity (${s.low_activity_days}+ days)`, short: 'Low activity', tone: 'warn', members: tiers.low },
     { id: 'dropped', label: 'Level dropped in 90 days', short: 'Level drop', tone: 'warn', members: members.filter(m => m.level_gain_90d != null && m.level_gain_90d < -s.level_drop) },
-    { id: 'excused', label: 'Excused', short: 'Excused', tone: 'info', members: members.filter(m => m.excused) },
     { id: 'unlinked', label: 'Discord not linked', short: 'Unlinked', tone: 'info', members: members.filter(m => !m.discord_name) },
     { id: 'stale', label: `Stats older than ${s.stale_hours} ${s.stale_hours === 1 ? 'hour' : 'hours'}`, short: 'Stale stats', tone: 'info', members: members.filter(m => m.stats_fetched_at == null || nowSecs - m.stats_fetched_at > s.stale_hours * 3600) },
   ]

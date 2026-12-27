@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { DiscordIdentityCell, PlayerIdentityCell } from '../components/IdentityCell'
-import { CalendarIcon, ChevronRightIcon, LinkIcon, PencilIcon, SearchIcon, UnlinkIcon, UserMinusIcon } from '../components/icons'
+import { ChevronRightIcon, LinkIcon, PencilIcon, SearchIcon, UnlinkIcon, UserMinusIcon } from '../components/icons'
 import { Modal } from '../components/Modal'
 import { getAttention } from '../lib/attention'
 import { DEFAULT_ACTIVITY, tierColor, TIER_NAMES, tierIndex } from '../lib/activity'
@@ -21,14 +21,6 @@ const BASE_FILTERS = [
   { id: 'online', label: 'Online' },
   { id: 'offline', label: 'Offline' },
 ]
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** 2026-11-15 becomes "Nov 15". */
-function shortDate(iso: string): string {
-  const [, m, d] = iso.split('-').map(Number)
-  return `${MONTHS[m - 1]} ${d}`
-}
 
 function formatLastLogin(ts: number | null): string {
   if (!ts) return 'N/A'
@@ -77,11 +69,6 @@ export default function GuildMembers() {
   const [inviteError, setInviteError] = useState<string | null>(null)
   const [inviteResult, setInviteResult] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [excuseTarget, setExcuseTarget] = useState<GuildMember | null>(null)
-  const [excuseReason, setExcuseReason] = useState('')
-  const [excuseUntil, setExcuseUntil] = useState('')
-  const [excuseBusy, setExcuseBusy] = useState(false)
-  const [excuseError, setExcuseError] = useState<string | null>(null)
   const [settings, setSettings] = useState<AttentionSettings>(DEFAULT_ATTENTION)
   const [activity, setActivity] = useState<ActivityConfig>(DEFAULT_ACTIVITY)
 
@@ -235,39 +222,6 @@ export default function GuildMembers() {
 
   const closeInvite = () => { setShowInvite(false); setInviteIgn(''); setInviteError(null); setInviteResult(null) }
 
-  const openExcuse = (m: GuildMember) => {
-    setExcuseTarget(m)
-    setExcuseReason(m.excused?.reason ?? '')
-    setExcuseUntil(m.excused?.until ?? '')
-    setExcuseError(null)
-  }
-
-  const saveExcuse = async () => {
-    if (!key || !excuseTarget) return
-    setExcuseBusy(true)
-    setExcuseError(null)
-    try {
-      const res = await api.excuseMember(key, excuseTarget.ign, { reason: excuseReason.trim(), until: excuseUntil || null })
-      patchMember(excuseTarget.ign, { excused: { reason: res.reason, until: res.until, by: me?.discord_name ?? null } })
-      setExcuseTarget(null)
-    } catch (e: unknown) {
-      setExcuseError(e instanceof Error ? e.message : 'Could not save the excuse')
-    } finally {
-      setExcuseBusy(false)
-    }
-  }
-
-  const removeExcuse = async (m: GuildMember) => {
-    if (!key) return
-    try {
-      await api.removeExcuse(key, m.ign)
-      patchMember(m.ign, { excused: null })
-      setExcuseTarget(null)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not remove the excuse')
-    }
-  }
-
   const doUnlink = async (m: GuildMember) => {
     if (!key || !confirm(`Unlink Discord account from ${m.ign}?`)) return
     try {
@@ -282,7 +236,7 @@ export default function GuildMembers() {
   const attentionByMember = useMemo(() => {
     const map = new Map<string, { label: string; tone: string }>()
     for (const item of attention) {
-      if (item.id === 'unlinked' || item.id === 'stale' || item.id === 'excused') continue
+      if (item.id === 'unlinked' || item.id === 'stale') continue
       for (const m of item.members) if (!map.has(m.ign)) map.set(m.ign, { label: item.short, tone: item.tone })
     }
     return map
@@ -404,7 +358,6 @@ export default function GuildMembers() {
                           sub={m.rank}
                           badge={<>
                             {flag && <span className={`badge badge-${flag.tone === 'danger' ? 'danger' : 'warn'}`}>{flag.label}</span>}
-                            {m.excused && <span className="badge" title={[m.excused.reason, m.excused.until ? `until ${m.excused.until}` : 'until removed'].filter(Boolean).join(', ')}>Excused{m.excused.until ? `, ${shortDate(m.excused.until)}` : ''}</span>}
                           </>}
                         />
                       </td>
@@ -444,7 +397,6 @@ export default function GuildMembers() {
                       {canManageMembers && (
                         <td>
                           <span style={{ display: 'flex', gap: 4 }}>
-                            <button className={`icon-btn sm${m.excused ? ' active' : ''}`} onClick={() => openExcuse(m)} title={m.excused ? 'Edit or remove excuse' : 'Excuse from inactivity warnings'} aria-label={`${m.excused ? 'Edit excuse for' : 'Excuse'} ${m.ign}`}><CalendarIcon width={14} height={14} /></button>
                             <button className="icon-btn sm danger" onClick={() => { setKickTarget(m); setKickReason(''); setKickError(null) }} title="Kick from guild" aria-label={`Kick ${m.ign}`}><UserMinusIcon width={14} height={14} /></button>
                           </span>
                         </td>
@@ -468,11 +420,6 @@ export default function GuildMembers() {
             <button className="btn btn-danger" onClick={confirmKick} disabled={kickBusy}>{kickBusy ? 'Sending...' : 'Kick from guild'}</button>
           </>}
         >
-          {kickTarget.excused && (
-            <p className="badge badge-warn" style={{ marginBottom: 12, whiteSpace: 'normal' }}>
-              {kickTarget.ign} is excused{kickTarget.excused.reason ? `: ${kickTarget.excused.reason}` : ''}{kickTarget.excused.until ? ` (until ${kickTarget.excused.until})` : ''}.
-            </p>
-          )}
           <p className="card-sub" style={{ marginBottom: 14 }}>
             The bot will run <span className="mono">/guild kick {kickTarget.ign} {kickReason.trim() || 'Removed via panel'}</span> in game right away. This is logged to the guild logs channel with your name.
           </p>
@@ -484,32 +431,6 @@ export default function GuildMembers() {
                 <button key={r} type="button" className="chip" onClick={() => setKickReason(r)}>{r}</button>
               ))}
             </div>
-          </div>
-        </Modal>
-      )}
-
-      {excuseTarget && (
-        <Modal
-          title={excuseTarget.excused ? `Excuse for ${excuseTarget.ign}` : `Excuse ${excuseTarget.ign}`}
-          onClose={() => setExcuseTarget(null)}
-          error={excuseError}
-          actions={<>
-            {excuseTarget.excused && <button className="btn btn-ghost" style={{ marginRight: 'auto' }} onClick={() => removeExcuse(excuseTarget)}>Remove excuse</button>}
-            <button className="btn btn-ghost" onClick={() => setExcuseTarget(null)}>Cancel</button>
-            <button className="btn btn-primary" onClick={saveExcuse} disabled={excuseBusy}>{excuseBusy ? 'Saving...' : 'Save'}</button>
-          </>}
-        >
-          <p className="card-sub" style={{ marginBottom: 14 }}>
-            Excused members are left out of the inactivity warnings (low activity, inactive, kick risk). Nothing happens in game.
-          </p>
-          <div className="form-group">
-            <label className="form-label">Reason (staff only, optional)</label>
-            <input className="form-input" placeholder="On vacation, exams, alt account..." maxLength={200} value={excuseReason} onChange={e => setExcuseReason(e.target.value)} autoFocus />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Excused until (optional)</label>
-            <input className="form-input" type="date" value={excuseUntil} min={new Date().toISOString().slice(0, 10)} onChange={e => setExcuseUntil(e.target.value)} />
-            <div className="card-sub" style={{ marginTop: 4 }}>Leave empty to excuse them until you remove it.</div>
           </div>
         </Modal>
       )}

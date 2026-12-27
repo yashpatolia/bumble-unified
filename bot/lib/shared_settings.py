@@ -66,4 +66,4 @@ def validate_censor(words) -> dict:
             cleaned.append(w)
     if len(cleaned) > 200:
         raise ValueError("At most 200 entries per list")
-    return {"words": cleaned}
+    return {"words": sorted(cleaned)}  # plain order: a phrase's spaces count, so "a b" sorts before "ab"

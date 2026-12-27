@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 from db import manager
+from lib.dye_roles import apply_dye_role
 from typing import List
 
 
@@ -40,20 +41,11 @@ class Dyes(commands.Cog):
             return
 
         # Roles and emojis are set per dye on the panel's Config page (dyes table).
-        dye_roles = manager.get_dye_roles()
-        new_role = interaction.guild.get_role(dye_roles[dye]) if dye in dye_roles else None
-        if new_role is None:
+        if not await apply_dye_role(interaction.user, dye):
             await interaction.edit_original_response(
                 embed=discord.Embed(colour=discord.Colour.dark_red(), description=f"{dye_name} has no Discord role set up yet.")
             )
             return
-
-        # Swap dye roles
-        for role_id in dye_roles.values():
-            role = interaction.guild.get_role(role_id)
-            if role in interaction.user.roles and role != new_role:
-                await interaction.user.remove_roles(role)
-        await interaction.user.add_roles(new_role)
 
         emoji_id = manager.get_dye_emoji(dye)
         emoji = f"<:{dye}:{emoji_id}> " if emoji_id else ""

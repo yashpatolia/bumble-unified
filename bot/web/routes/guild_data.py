@@ -4,6 +4,8 @@ IPC API), plus the message-count leaderboard and online-activity graph
 import datetime
 import time
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from config import GUILD_CONFIGS
@@ -46,11 +48,8 @@ _guest_members_cache: dict = {}
 
 
 def _strip_discord_ids(members: list) -> list:
-    """Guests get no Discord IDs and no private excuse notes (only that someone is excused)."""
-    return [
-        {**m, "discord_id": None, "excused": {**m["excused"], "reason": None, "by": None} if m.get("excused") else None}
-        for m in members
-    ]
+    """Guests get no Discord IDs."""
+    return [{**m, "discord_id": None} for m in members]
 
 
 @router.get("/{key}/members")
@@ -68,9 +67,13 @@ async def get_guild_members(key: str, claims=Depends(require_auth)):
 
 
 @router.get("/{key}/activity")
-async def get_activity(key: str, hours: int = 24, _=Depends(require_auth)):
+async def get_activity(key: str, hours: int = 24, days: Optional[int] = None, _=Depends(require_auth)):
+    """Hourly peaks for the last `hours` hours, or with `days`, daily peaks (0 = all recorded)."""
     if key not in GUILD_CONFIGS:
         raise HTTPException(status_code=404, detail="Unknown guild key")
+    if days is not None:
+        rows = manager.get_daily_online_activity(key, max(0, min(days, 90)))
+        return {"points": [{"t": r[0].isoformat(), "online": r[1]} for r in rows]}
     hours = max(1, min(hours, 168))
     rows = manager.get_online_activity(key, hours)
     return {"points": [{"t": r[0].isoformat(), "online": r[1]} for r in rows]}
@@ -80,7 +83,7 @@ async def get_activity(key: str, hours: int = 24, _=Depends(require_auth)):
 async def get_level_trend(key: str, days: int = 30, _=Depends(require_auth)):
     if key not in GUILD_CONFIGS:
         raise HTTPException(status_code=404, detail="Unknown guild key")
-    days = max(7, min(days, 90))
+    days = 0 if days == 0 else max(7, min(days, 90))  # 0 = all time
     # The guilds' bot accounts are in the roster but are not real players, so they stay out of the average.
     bots = tuple(c.mc_username for c in GUILD_CONFIGS.values())
     rows = manager.get_average_level_trend(key, days, exclude_igns=bots)
@@ -183,6 +186,12 @@ async def get_member_detail(key: str, ign: str, claims=Depends(require_auth)):
             "slayer_total": sum(slayer.values()) if slayer else None,
         })
 
+    profiles: dict = {}
+    for profile_id, name, day, lvl in (manager.get_profile_levels(uuid, 90) if uuid else []):
+        profile = profiles.setdefault(profile_id, {"id": profile_id, "history": []})
+        profile["name"] = name  # rows are oldest first, so the newest name wins
+        profile["history"].append({"t": day.isoformat(), "level": lvl})
+
     events = []
     for occurred_at, event_guild, event_ign, kind, detail in manager.get_member_events(key, ign, uuid):
         event_config = GUILD_CONFIGS.get(event_guild)
@@ -193,9 +202,6 @@ async def get_member_detail(key: str, ign: str, claims=Depends(require_auth)):
     joined = next((e for e in events if e["kind"] == "joined" and e["guild"] == config.short_name), None)
     first_seen = manager.get_member_first_seen(key, ign, uuid)
 
-    excused = manager.get_excused(key).get(ign.lower())
-    if excused and guest:
-        excused = {**excused, "reason": None, "by": None}
     return {
         "ign": ign, "rank": rank, "uuid": uuid, "level": level,
         "last_login": last_login, "stats_fetched_at": fetched_at,
@@ -203,8 +209,9 @@ async def get_member_detail(key: str, ign: str, claims=Depends(require_auth)):
         "next_rank": next_rank,
         "messages_90d": messages_90d, "messages_total": messages_total,
         "dyes_owned": dyes_owned, "dyes_total": len(manager.get_all_dyes()),
-        "excused": excused,
         "history": history,
+        # Highest current level first. The guild average and ranks use `history`, not these.
+        "profiles": sorted(profiles.values(), key=lambda p: p["history"][-1]["level"], reverse=True),
         "events": events,
         "joined_at": joined["t"] if joined else None,
         "tracked_since": datetime.datetime.utcfromtimestamp(first_seen).strftime("%Y-%m-%d") if first_seen else None,

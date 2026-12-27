@@ -1,4 +1,4 @@
-import type { BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
+import type { BotEmoji, DiscordRole, MemberDetail, LevelLeaderboardData, ActivityConfig, ActivityPoint, AttentionSettings, DyeCatalog, GuildConfigData, SharedSettings, FilterLogEntry, LevelTrendPoint, ApiUsageStats, DyeDrop, DyeProfile, DyeSearchResult, GuildMember, GuildOverview, GuildStatus, Me, PanelUser } from './types'
 
 function token(): string | null {
   return localStorage.getItem('token')
@@ -47,7 +47,8 @@ export const api = {
   guildOverview: (key: string) => req<GuildOverview>(`/api/bots/${key}/overview`),
   guildMembers: (key: string) => req<{ members: GuildMember[] }>(`/api/bots/${key}/members`),
 
-  guildActivity: (key: string, hours = 24) => req<{ points: ActivityPoint[] }>(`/api/bots/${key}/activity?hours=${hours}`),
+  // range: 1 = last 24h by hour, 30 or 90 = daily peaks, 0 = all recorded
+  guildActivity: (key: string, range = 1) => req<{ points: ActivityPoint[] }>(`/api/bots/${key}/activity?${range === 1 ? 'hours=24' : `days=${range}`}`),
 
   levelTrend: (key: string, days = 30) => req<{ points: LevelTrendPoint[] }>(`/api/bots/${key}/level-trend?days=${days}`),
 
@@ -76,10 +77,6 @@ export const api = {
   invitePlayer: (key: string, ign: string) =>
     req<{ status: string; ign: string; message: string }>(`/api/bots/${key}/invite`, { method: 'POST', body: JSON.stringify({ ign }) }),
 
-  excuseMember: (key: string, ign: string, data: { reason: string; until: string | null }) =>
-    req<{ status: string; ign: string; reason: string | null; until: string | null }>(`/api/bots/${key}/members/${encodeURIComponent(ign)}/excuse`, { method: 'POST', body: JSON.stringify(data) }),
-  removeExcuse: (key: string, ign: string) =>
-    req<{ status: string }>(`/api/bots/${key}/members/${encodeURIComponent(ign)}/excuse`, { method: 'DELETE' }),
   levelLeaderboard: (key: string, days: number) => req<LevelLeaderboardData>(`/api/bots/${key}/level-leaderboard?days=${days}`),
 
   guildConfig: (key: string) => req<GuildConfigData>(`/api/bots/${key}/config`),
@@ -89,6 +86,7 @@ export const api = {
   memberDetail: (key: string, ign: string) => req<MemberDetail>(`/api/bots/${key}/members/${encodeURIComponent(ign)}`),
   discordRoles: () => req<{ roles: DiscordRole[]; offline?: boolean }>('/api/settings/discord-roles'),
   sharedSettings: () => req<SharedSettings>('/api/settings'),
+  filterLog: () => req<{ entries: FilterLogEntry[] }>('/api/settings/filter-log'),
   saveSharedSettings: (data: { censor_words?: string[]; automute_words?: string[]; muted_role_id?: string }) =>
     req<SharedSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(data) }),
 
@@ -101,6 +99,7 @@ export const api = {
   deleteDye: (dyeId: string) => req<DyeCatalog>(`/api/dyes/catalog/${encodeURIComponent(dyeId)}`, { method: 'DELETE' }),
 
   myDyes: () => req<DyeProfile>('/api/dyes/me'),
+  selectDye: (dyeId: string) => req<{ dye_id: string }>('/api/dyes/select', { method: 'POST', body: JSON.stringify({ dye_id: dyeId }) }),
   searchDyeUsers: (q: string) => req<{ results: DyeSearchResult[] }>(`/api/dyes/search?q=${encodeURIComponent(q)}`),
   userDyes: (uuid: string) => req<DyeProfile>(`/api/dyes/user/${uuid}`),
   recentDyeDrops: () => req<{ drops: DyeDrop[] }>('/api/dyes/recent'),

@@ -31,11 +31,13 @@ export default function GuildMember() {
   const { key, ign } = useParams<{ key: string; ign: string }>()
   const [data, setData] = useState<MemberDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [profileId, setProfileId] = useState('') // '' = highest profile
 
   useEffect(() => {
     if (!key || !ign) return
     setData(null)
     setError(null)
+    setProfileId('')
     api.memberDetail(key, ign).then(setData).catch(e => setError(e instanceof Error ? e.message : 'Failed to load member'))
   }, [key, ign])
 
@@ -46,12 +48,10 @@ export default function GuildMember() {
   const stats = useMemo(() => {
     const cata = last(p => p.catacombs_level), cata0 = first(p => p.catacombs_level)
     const slayer = last(p => p.slayer_total), slayer0 = first(p => p.slayer_total)
-    const lvl = last(p => p.level), lvl0 = first(p => p.level)
     const latestSlayer = last(p => p.slayer), firstSlayer = first(p => p.slayer)
     return {
       cata, cataGain: cata != null && cata0 != null ? cata - cata0 : null,
       slayer, slayerGain: slayer != null && slayer0 != null ? slayer - slayer0 : null,
-      lvlGain: lvl != null && lvl0 != null ? lvl - lvl0 : null,
       latestSlayer, firstSlayer,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,9 +60,20 @@ export default function GuildMember() {
   if (error) return <div><Link to={`/guilds/${key}/members`} className="crumb">Back to members</Link><p className="error-text">{error}</p></div>
   if (!data) return <p className="text-muted">Loading...</p>
 
+  // The level card and chart follow the picked profile; everything else stays on the highest.
+  const profile = data.profiles.find(p => p.id === profileId)
+  const levelPoints = profile ? profile.history : h
+  const knownLevels = levelPoints.filter(p => p.level != null)
+  const levelGain = knownLevels.length > 1 ? knownLevels[knownLevels.length - 1].level! - knownLevels[0].level! : null
+  const levelSpan = knownLevels.length > 1 ? `since ${knownLevels[0].t}` : 'no history yet'
+
   const span = h.length > 1 ? `since ${h[0].t}` : 'no history yet'
   const kpis = [
-    { label: 'Skyblock level', value: num(data.level, 2), sub: stats.lvlGain != null ? `${gain(stats.lvlGain, 2)} ${span}` : span },
+    {
+      label: profile ? `Skyblock level, ${profile.name}` : 'Skyblock level',
+      value: num(profile ? knownLevels[knownLevels.length - 1]?.level : data.level, 2),
+      sub: levelGain != null ? `${gain(levelGain, 2)} ${levelSpan}` : levelSpan,
+    },
     { label: 'Catacombs', value: stats.cata != null ? num(stats.cata, 2) : 'n/a', sub: stats.cataGain != null ? `${gain(stats.cataGain, 2)} ${span}` : 'Tracked daily' },
     { label: 'Slayer XP', value: stats.slayer != null ? num(stats.slayer) : 'n/a', sub: stats.slayerGain != null ? `${gain(stats.slayerGain)} ${span}` : 'Tracked daily' },
     { label: 'Messages', value: data.messages_90d != null ? `${num(data.messages_90d)}` : 'n/a', sub: data.messages_total != null ? `${num(data.messages_total)} all time, 90 days shown` : 'No UUID yet' },
@@ -82,11 +93,6 @@ export default function GuildMember() {
               {data.joined_at
                 ? <span className="card-sub" title={new Date(data.joined_at).toLocaleString()}>Joined {formatRelativeTime(Date.now() - new Date(data.joined_at).getTime(), { justNowUnderMins: 2, maxTier: 'years' })}</span>
                 : data.tracked_since && <span className="card-sub">In the guild since at least {data.tracked_since}</span>}
-              {data.excused && (
-                <span className="badge" title={[data.excused.reason, data.excused.until ? `until ${data.excused.until}` : 'until removed'].filter(Boolean).join(', ')}>
-                  Excused{data.excused.until ? ` until ${data.excused.until}` : ''}
-                </span>
-              )}
             </div>
           </div>
         </div>
@@ -104,8 +110,19 @@ export default function GuildMember() {
 
       <div className="stack" style={{ marginBottom: 16 }}>
         <div className="card reveal" style={{ '--i': 7 } as React.CSSProperties}>
-          <div className="card-head"><span className="card-title">Skyblock level</span><span className="card-sub">Daily, last 90 days</span></div>
-          <HistoryChart height={340} points={h.map(p => ({ t: p.t, v: p.level }))} unit="level" decimals={2} ariaLabel={`${data.ign} Skyblock level over time`} />
+          <div className="card-head">
+            <span className="card-title">Skyblock level</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span className="card-sub">Daily, last 90 days</span>
+              {data.profiles.length > 0 && (
+                <select className="form-input" style={{ width: 'auto' }} aria-label="Profile" value={profileId} onChange={e => setProfileId(e.target.value)}>
+                  <option value="">Highest profile</option>
+                  {data.profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+            </span>
+          </div>
+          <HistoryChart key={profileId} height={340} points={levelPoints.map(p => ({ t: p.t, v: p.level }))} unit="level" decimals={2} ariaLabel={`${data.ign} Skyblock level over time`} />
         </div>
         <div className="card reveal" style={{ '--i': 8 } as React.CSSProperties}>
           <div className="card-head"><span className="card-title">Catacombs level</span><span className="card-sub">Daily, last 90 days</span></div>

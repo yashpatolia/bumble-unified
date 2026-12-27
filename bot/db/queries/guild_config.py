@@ -12,13 +12,13 @@ class GuildConfigQueries(BaseQueries):
     def get_guild_config(self, guild_key: str) -> Optional[dict]:
         with self._cursor() as cur:
             cur.execute(
-                "SELECT rank_requirements, attention, updated_by, updated_at, activity_tiers, rank_roles, member_role FROM guild_config WHERE guild_key = %s",
+                "SELECT rank_requirements, attention, updated_by, updated_at, activity_tiers, rank_roles, member_role, tab_updates FROM guild_config WHERE guild_key = %s",
                 (guild_key,),
             )
             row = cur.fetchone()
         if not row:
             return None
-        return {"rank_requirements": row[0] or {}, "attention": row[1] or {}, "updated_by": row[2], "updated_at": row[3], "activity_tiers": row[4] or {}, "rank_roles": row[5] or {}, "member_role": row[6]}
+        return {"rank_requirements": row[0] or {}, "attention": row[1] or {}, "updated_by": row[2], "updated_at": row[3], "activity_tiers": row[4] or {}, "rank_roles": row[5] or {}, "member_role": row[6], "tab_updates": row[7] or {}}
 
     def set_guild_config(self, guild_key: str, rank_requirements: dict, attention: dict, activity_tiers: dict, updated_by: str) -> None:
         with self._cursor() as cur:
@@ -46,6 +46,15 @@ class GuildConfigQueries(BaseQueries):
                 "ON CONFLICT (guild_key) DO UPDATE SET member_role = EXCLUDED.member_role, "
                 "updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at",
                 (guild_key, role_id, updated_by, _dt.datetime.now(_dt.timezone.utc)),
+            )
+
+    def set_tab_updates(self, guild_key: str, tabs: list[str], updated_by: str) -> None:
+        """Stamps the given Config page tabs, leaving the other tabs' entries alone. The row must exist."""
+        stamp = {"by": updated_by, "at": _dt.datetime.now(_dt.timezone.utc).isoformat()}
+        with self._cursor() as cur:
+            cur.execute(
+                "UPDATE guild_config SET tab_updates = tab_updates || %s WHERE guild_key = %s",
+                (Json({tab: stamp for tab in tabs}), guild_key),
             )
 
     def get_minecraft_version(self, guild_key: str) -> Optional[str]:

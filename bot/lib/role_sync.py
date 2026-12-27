@@ -16,6 +16,15 @@ from db import manager
 from lib.guild_settings import get_member_role, get_rank_roles
 
 
+def picker_ceiling(roles):
+    """The "!" divider role: only roles below it are offered in the panel's role dropdowns. It is
+    the highest role whose name is an exclamation mark, with or without decoration around it.
+    None if the server has no such role."""
+    dividers = [r for r in roles
+                if any(c in "!\u01c3\u203c\u2755\u2757\uff01" for c in r.name) and not any(c.isalnum() for c in r.name)]
+    return max(dividers, key=lambda r: r.position, default=None)
+
+
 def _roles_by_name(client) -> dict:
     by_name = {}
     for server in client.guilds:

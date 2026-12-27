@@ -3,7 +3,7 @@ import { api } from '../api'
 import { Modal } from './Modal'
 import { PencilIcon, PlusIcon, TrashIcon } from './icons'
 import { isValidDiscordId } from '../lib/validators'
-import type { BotEmoji, CatalogDye, DyeCatalog } from '../types'
+import type { BotEmoji, CatalogDye, DiscordRole, DyeCatalog } from '../types'
 
 type Form = { dye_id: string; dye_name: string; weight: string; hex: string; role_id: string; emoji_id: string }
 const EMPTY: Form = { dye_id: '', dye_name: '', weight: '', hex: '', role_id: '', emoji_id: '' }
@@ -115,10 +115,12 @@ export function DyeCatalogCard({ canEdit }: { canEdit: boolean }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [emojis, setEmojis] = useState<BotEmoji[] | null>(null)
   const [emojisOffline, setEmojisOffline] = useState(false)
+  const [roles, setRoles] = useState<DiscordRole[]>([])
 
   useEffect(() => {
     api.dyeCatalog().then(setData).catch(e => setLoadError(e instanceof Error ? e.message : 'Failed to load dyes'))
     api.dyeEmojis().then(d => { setEmojis(d.emojis); setEmojisOffline(!!d.offline) }).catch(() => { setEmojis([]); setEmojisOffline(true) })
+    api.discordRoles().then(d => setRoles(d.roles)).catch(() => {}) // without it only the role IDs show
   }, [])
 
   if (loadError) return <p className="error-text">{loadError}</p>
@@ -226,7 +228,14 @@ export function DyeCatalogCard({ canEdit }: { canEdit: boolean }) {
                 </td>
                 <td className="num">{d.weight}</td>
                 <td className="num">{d.odds}</td>
-                <td>{d.role_id ? <span className="mono">{d.role_id}</span> : <span className="badge badge-warn">None</span>}</td>
+                <td>
+                  {d.role_id ? (
+                    <>
+                      <div className="mono">{d.role_id}</div>
+                      {roles.length > 0 && <div className="card-sub">{roles.find(r => r.id === d.role_id)?.name ?? 'Unknown role'}</div>}
+                    </>
+                  ) : <span className="badge badge-warn">None</span>}
+                </td>
                 <td>
                   {!d.emoji_id ? <span className="badge badge-warn">None</span> : missing(d) ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

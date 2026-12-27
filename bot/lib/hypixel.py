@@ -17,17 +17,32 @@ def _key() -> str:
     return os.getenv("HYPIXEL_API_KEY", "")
 
 
+def profile_levels(profiles: list, uuid_clean: str) -> list:
+    """[{"id", "name", "level"}] for each profile the player has a level on. The name carries the
+    game mode, e.g. "Mango (ironman)"."""
+    levels = []
+    for profile in profiles:
+        xp = profile.get("members", {}).get(uuid_clean, {}).get("leveling", {}).get("experience", 0)
+        if not xp or not profile.get("profile_id"):
+            continue
+        name = profile.get("cute_name") or "Unnamed"
+        if profile.get("game_mode"):
+            name += f" ({profile['game_mode']})"
+        levels.append({"id": profile["profile_id"], "name": name, "level": round(xp / 100, 1)})
+    return levels
+
+
 async def fetch_member_stats(session: aiohttp.ClientSession, uuid: str) -> dict:
     """Fetch player last_login, highest Skyblock level, Catacombs XP and slayer XP for a UUID.
 
     Records each API call in the DB. Returns {"skyblock_level": float|None, "last_login": int|None,
-    "catacombs_xp": float|None, "slayer_xp": {boss: xp}|None, "name": str|None (current Minecraft name)}. Catacombs and slayer values are the
+    "catacombs_xp": float|None, "slayer_xp": {boss: xp}|None, "name": str|None (current Minecraft name), "profiles": [{"id", "name", "level"}]}. Catacombs and slayer values are the
     best across the player's profiles, read from the same response as the level (no extra call).
     """
     from db import manager
 
     uuid_clean = uuid.replace("-", "")
-    result: dict = {"skyblock_level": None, "last_login": None, "catacombs_xp": None, "slayer_xp": None, "name": None}
+    result: dict = {"skyblock_level": None, "last_login": None, "catacombs_xp": None, "slayer_xp": None, "name": None, "profiles": []}
 
     try:
         async with session.get(
@@ -60,6 +75,7 @@ async def fetch_member_stats(session: aiohttp.ClientSession, uuid: str) -> dict:
                 highest = max((m.get("leveling", {}).get("experience", 0) for m in members), default=0)
                 if highest > 0:
                     result["skyblock_level"] = round(highest / 100, 1)
+                result["profiles"] = profile_levels(d["profiles"], uuid_clean)
                 result["catacombs_xp"] = max(
                     (m.get("dungeons", {}).get("dungeon_types", {}).get("catacombs", {}).get("experience", 0) or 0 for m in members),
                     default=0,

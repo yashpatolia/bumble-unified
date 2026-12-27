@@ -25,6 +25,14 @@ class ConfigBody(BaseModel):
     member_role: Optional[str] = None  # the guild's membership role id or ""; None = leave unchanged
 
 
+# The values shown on each tab of the Config page (?tab=), to tell which tabs a save changed.
+TAB_FIELDS = {
+    "ranks": ("ranks", "attention", "member_role_id"),
+    "activity": ("activity",),
+    "bot": ("minecraft_version",),
+}
+
+
 def _guild(key: str):
     if key not in GUILD_CONFIGS:
         raise HTTPException(status_code=404, detail="Unknown guild key")
@@ -51,7 +59,6 @@ def _view(key: str) -> dict:
         period: {k: stored.get("activity_tiers", {}).get(period, {}).get(k, d) for k, d in defaults.items()}
         for period, defaults in guild_settings.ACTIVITY_DEFAULTS.items()
     }
-    updated_at = stored.get("updated_at")
     return {
         "ranks": ranks,
         "attention": attention,
@@ -63,8 +70,7 @@ def _view(key: str) -> dict:
         "minecraft_version": guild_settings.get_minecraft_version(config),
         "minecraft_version_default": VERSION,
         "minecraft_versions": list(guild_settings.MINECRAFT_VERSIONS),
-        "updated_by": stored.get("updated_by"),
-        "updated_at": updated_at.isoformat() if updated_at else None,
+        "tab_updates": stored.get("tab_updates", {}),
     }
 
 
@@ -85,6 +91,8 @@ async def update_config(key: str, body: ConfigBody, claims=Depends(require_manag
         member_role = None if body.member_role is None else guild_settings.validate_member_role(body.member_role)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    guild_settings.invalidate(key)
+    old_view = _view(key)
     manager.set_guild_config(key, ranks, attention, activity, claims.get("name", "unknown"))
     if version is not None:
         # Takes effect the next time the bot is restarted (panel restart or deploy).
@@ -98,6 +106,10 @@ async def update_config(key: str, body: ConfigBody, claims=Depends(require_manag
         roles_changed = roles_changed or member_role != before.get("member_role")
         manager.set_member_role(key, member_role, claims.get("name", "unknown"))
     guild_settings.invalidate(key)
+    new_view = _view(key)
+    changed = [tab for tab, fields in TAB_FIELDS.items() if any(old_view[f] != new_view[f] for f in fields)]
+    if changed:
+        manager.set_tab_updates(key, changed, claims.get("name", "unknown"))
     if roles_changed:
         try:
             await ipc_post_json("/sync-roles", {"guild_key": key})  # apply the new mapping to linked members now

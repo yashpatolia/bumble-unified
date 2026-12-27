@@ -44,6 +44,11 @@ class _EmojiBody(BaseModel):
     image: str  # base64 of the PNG/JPG/GIF file
 
 
+class _DyeRoleBody(BaseModel):
+    discord_id: int
+    dye_id: str
+
+
 def _clean_reason(reason: str) -> str:
     """Single line, no control characters, capped, so it can never smuggle a second command."""
     cleaned = re.sub(r"[\x00-\x1f\x7f]", " ", reason).strip()[:100]
@@ -65,7 +70,7 @@ def _last_3_month_keys() -> list:
     return keys
 
 
-def _member_dict(r, online, msg_counts, old_levels, lifetime_counts, excused, bot_names) -> dict:
+def _member_dict(r, online, msg_counts, old_levels, lifetime_counts, bot_names) -> dict:
     ign, level = r[0], r[2]
     old = old_levels.get(ign)
     level_gain_90d = None
@@ -77,7 +82,7 @@ def _member_dict(r, online, msg_counts, old_levels, lifetime_counts, excused, bo
     return {
         "ign": ign, "rank": r[1], "skyblock_level": level, "last_login": r[3], "uuid": r[4] or None,
         "discord_name": r[5] or None, "discord_id": str(r[6]) if r[6] else None, "discord_avatar": r[7] or None,
-        "stats_fetched_at": r[8], "online": online, "messages_90d": msg_counts.get(r[4], 0), "messages_total": lifetime_counts.get(r[4], 0), "excused": excused.get(ign.lower()), "is_bot": ign.lower() in bot_names,
+        "stats_fetched_at": r[8], "online": online, "messages_90d": msg_counts.get(r[4], 0), "messages_total": lifetime_counts.get(r[4], 0), "is_bot": ign.lower() in bot_names,
         "level_gain_90d": level_gain_90d, "level_gain_days": level_gain_days,
     }
 
@@ -129,8 +134,7 @@ def create_ipc_app(client):
             msg_counts = manager.get_message_counts_90d(key, _last_3_month_keys())
             lifetime = manager.get_message_counts_lifetime(key)
             old_levels = manager.get_level_gain_90d(key)
-            excused = manager.get_excused(key)
-            members = [_member_dict(r, False, msg_counts, old_levels, lifetime, excused, bot_names) for r in rows]
+            members = [_member_dict(r, False, msg_counts, old_levels, lifetime, bot_names) for r in rows]
             return {"members": sorted(members, key=lambda m: m["ign"].lower())}
 
         # Refresh DB from /guild list. Serialized with the Discord
@@ -163,8 +167,7 @@ def create_ipc_app(client):
         msg_counts = manager.get_message_counts_90d(key, _last_3_month_keys())
         lifetime = manager.get_message_counts_lifetime(key)
         old_levels = manager.get_level_gain_90d(key)
-        excused = manager.get_excused(key)
-        members = [_member_dict(r, r[0] in online_igns, msg_counts, old_levels, lifetime, excused, bot_names) for r in rows]
+        members = [_member_dict(r, r[0] in online_igns, msg_counts, old_levels, lifetime, bot_names) for r in rows]
         members.sort(key=lambda m: (not m["online"], m["ign"].lower()))
         return {"members": members}
 
@@ -256,12 +259,41 @@ def create_ipc_app(client):
                 raise HTTPException(status_code=500, detail="Failed to stop bot")
         return {"status": "stopped", "key": key}
 
+    def _discord_member(discord_id: int):
+        return next((m for m in (s.get_member(discord_id) for s in client.guilds) if m), None)
+
+    @app.get("/dye-role/{discord_id}", dependencies=[Depends(_verify)])
+    async def get_dye_role(discord_id: int):
+        from lib.dye_roles import selected_dye
+        member = _discord_member(discord_id)
+        return {"dye_id": selected_dye(member) if member else None}
+
+    @app.post("/dye-role", dependencies=[Depends(_verify)])
+    async def set_dye_role(body: _DyeRoleBody):
+        """Panel version of /dyes. The panel process has already checked the account owns the dye."""
+        from lib.dye_roles import apply_dye_role
+        member = _discord_member(body.discord_id)
+        if member is None:
+            raise HTTPException(status_code=404, detail="You are not in the Discord server")
+        try:
+            applied = await apply_dye_role(member, body.dye_id)
+        except discord.Forbidden:
+            raise HTTPException(status_code=403, detail="The bot is not allowed to change that role")
+        except discord.HTTPException:
+            raise HTTPException(status_code=502, detail="Discord did not accept the role change, try again")
+        if not applied:
+            raise HTTPException(status_code=400, detail="That dye has no Discord role set up yet")
+        return {"dye_id": body.dye_id}
+
     @app.get("/roles", dependencies=[Depends(_verify)])
     async def list_roles():
         """Discord roles the bot could hand out, for the rank-role pickers on the Config page."""
+        from lib.role_sync import picker_ceiling
+
         roles = []
         for server in client.guilds:
             top = server.me.top_role if server.me else None
+            ceiling = picker_ceiling(server.roles)
             for role in sorted(server.roles, key=lambda r: r.position, reverse=True):
                 if role.is_default() or role.managed:
                     continue
@@ -269,6 +301,7 @@ def create_ipc_app(client):
                     "id": str(role.id), "name": role.name, "server": server.name,
                     "color": f"{role.color.value:06x}" if role.color.value else None,
                     "assignable": bool(top and role < top),
+                    "selectable": ceiling is None or role < ceiling,
                 })
         return {"roles": roles}
 
