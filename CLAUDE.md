@@ -166,7 +166,7 @@ bumble-unified/
     │   ├── fetch.py          # async fetch() and sync request() for HTTP/JSON
     │   ├── get_username.py   # UUID → IGN, with DB cache
     │   ├── get_uuid.py       # IGN → UUID, with DB cache
-    │   ├── guild_list.py     # parse_guild_list() / parse_online_igns() — parses raw /guild list & /guild online text
+    │   ├── guild_list.py     # parse_guild_list() / parse_online_igns() — parses raw /guild list & /guild online text. Only names followed by a status dot count, so stray lobby messages are never members
     │   ├── offload.py        # offload(lane, fn, ...): runs blocking work on a per-lane worker thread so Mineflayer callbacks never block the bridge thread
     │   ├── hypixel.py        # fetch_member_stats() / fetch_mayor_multiplier() / fetch_key_info() — Hypixel player+key lookups, records api_calls
     │   └── rankup.py         # guild_rank_change() — promotes/demotes a player in-game
@@ -409,6 +409,7 @@ bumble-unified/
 - `bot_logs` (migration 039, backfilled from `member_events` and `filter_log`) is the one searchable log behind `/logs`. Write with `lib/botlog.py::log(category, kind, message, guild=, actor=, target=, source=)`, or `panel_action()` from web routes; both never raise. Categories: `chat`, `online`, `members`, `moderation`, `actions`, `filter`, `dyes`, `system`.
 - **Anything new that posts to Discord or changes something from the panel must also write here.** Slash commands are covered by `cogs/tasks/command_log.py` (`on_app_command_completion`). Panel kicks, invites and the chat toggle are logged by the web routes, not by `bot_ipc._audit`, so they appear once.
 - `chat` and `online` entries are pruned after 90 days; the rest are kept.
+- `cogs/tasks/log_import.py` reads the unified bridge channel's history into `bot_logs` once (parsing in `lib/log_import.py`, migration 041, progress in `bot_settings` key `log_import`). Each category is only imported from before its first live entry; the message logs channel is deliberately not read. Entries are ordered by time, not id.
 - `GET /api/logs` needs a staff permission (`web/auth.py::can_view_logs`, never guests, since it holds officer chat); the `filter` category also needs Manage Filter. Filters: category, guild, source, kind, text search, date range, `before` (id) for older pages.
 
 ### `web/routes/users.py`

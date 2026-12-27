@@ -33,7 +33,8 @@ class LogQueries(BaseQueries):
         """Newest first. Empty filters are ignored; `search` matches the message or either name."""
         where, params = ["category IN %s"], [tuple(categories)]
         for clause, value in (("guild_key = %s", guild_key), ("source = %s", source), ("kind = %s", kind),
-                              ("created_at >= %s", since), ("created_at < %s", until), ("id < %s", before_id)):
+                              ("created_at >= %s", since), ("created_at < %s", until),
+                              ("(created_at, id) < (SELECT created_at, id FROM bot_logs WHERE id = %s)", before_id)):
             if value:
                 where.append(clause)
                 params.append(value)
@@ -44,10 +45,26 @@ class LogQueries(BaseQueries):
             params += [like, like, like]
         with self._cursor() as cur:
             cur.execute(
-                f"SELECT {', '.join(_COLUMNS)} FROM bot_logs WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT %s",
+                f"SELECT {', '.join(_COLUMNS)} FROM bot_logs WHERE {' AND '.join(where)} "
+                "ORDER BY created_at DESC, id DESC LIMIT %s",
                 (*params, limit),
             )
             return [dict(zip(_COLUMNS, row)) for row in cur.fetchall()]
+
+    def get_log_starts(self) -> dict:
+        """{category: time of its first entry that was recorded live or backfilled, not imported}."""
+        with self._cursor() as cur:
+            cur.execute("SELECT category, MIN(created_at) FROM bot_logs WHERE import_id IS NULL GROUP BY category")
+            return dict(cur.fetchall())
+
+    def add_imported_logs(self, rows: list) -> None:
+        with self._cursor() as cur:
+            for row in rows:
+                cur.execute(
+                    "INSERT INTO bot_logs (created_at, category, kind, guild_key, source, actor, target, message, import_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (import_id) DO NOTHING",
+                    tuple(row[c] for c in (*_COLUMNS[1:], "import_id")),
+                )
 
     def get_log_kinds(self, categories: list) -> list:
         """[(category, kind), ...] that have entries, for the type filter."""
