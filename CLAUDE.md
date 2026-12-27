@@ -408,7 +408,8 @@ bumble-unified/
 ### Panel logs (`lib/botlog.py`, `web/routes/logs.py`, `pages/Logs.tsx`)
 - `bot_logs` (migration 039, backfilled from `member_events` and `filter_log`) is the one searchable log behind `/logs`. Write with `lib/botlog.py::log(category, kind, message, guild=, actor=, target=, source=)`, or `panel_action()` from web routes; both never raise. Categories: `chat`, `online`, `members`, `moderation`, `actions`, `filter`, `dyes`, `system`.
 - **Anything new that posts to Discord or changes something from the panel must also write here.** Slash commands are covered by `cogs/tasks/command_log.py` (`on_app_command_completion`). Panel kicks, invites and the chat toggle are logged by the web routes, not by `bot_ipc._audit`, so they appear once.
-- `chat` and `online` entries are pruned after 90 days; the rest are kept.
+- Every entry is kept, chat and online notices included.
+- The Online tab's "Who was online" card (`GET /api/logs/online-at?at=`, `lib/online_at.py`) takes each player's last join or leave notice in the 24h before the chosen time. A join followed by a bot disconnect is marked unsure. Imported notices have no guild, so it comes from the current roster.
 - `cogs/tasks/log_import.py` reads the unified bridge channel's history into `bot_logs` once (parsing in `lib/log_import.py`, migration 041, progress in `bot_settings` key `log_import`). Each category is only imported from before its first live entry; the message logs channel is deliberately not read. Entries are ordered by time, not id.
 - `GET /api/logs` needs a staff permission (`web/auth.py::can_view_logs`, never guests, since it holds officer chat); the `filter` category also needs Manage Filter. Filters: category, guild, source, kind, text search, date range, `before` (id) for older pages.
 

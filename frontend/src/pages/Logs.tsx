@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
+import { OnlineAtCard } from '../components/OnlineAtCard'
 import { canViewLogs } from '../lib/perms'
 import type { LogEntry } from '../types'
 
@@ -110,6 +111,8 @@ export default function Logs() {
           <div className="tabs reveal" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
             {tabs.map(t => <button key={t.id} className={`tab${t.id === tab ? ' active' : ''}`} onClick={() => openTab(t.id)}>{t.label}</button>)}
           </div>
+
+          {tab === 'online' && <OnlineAtCard />}
 
           <div className="log-filters reveal" style={{ '--i': 2 } as React.CSSProperties}>
             <input className="form-input log-search" placeholder="Search names and messages" aria-label="Search" value={filters.q} onChange={e => set({ q: e.target.value })} />

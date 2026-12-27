@@ -200,6 +200,13 @@ export interface LogEntry {
   message: string
 }
 
+export interface OnlinePlayer {
+  name: string
+  guild: string | null
+  since: string
+  uncertain: boolean
+}
+
 export interface FilterLogEntry {
   id: number
   created_at: string

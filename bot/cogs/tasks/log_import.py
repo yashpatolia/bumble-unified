@@ -15,7 +15,6 @@ from lib.log_import import parse_message
 _CHANNEL_ID = 1298393105824743424  # unified bridge
 _SETTING = "log_import"
 _BATCH = 500
-_CHAT_DAYS = 90  # chat and online notices are pruned after this, so older ones are not imported
 
 
 class LogImport(commands.Cog):
@@ -52,7 +51,6 @@ class LogImport(commands.Cog):
                      "after": 0, "count": 0}
         started = datetime.datetime.fromisoformat(state["started"])
         before = {c: datetime.datetime.fromisoformat(t) for c, t in state["before"].items()}
-        oldest_chat = started - datetime.timedelta(days=_CHAT_DAYS)
 
         channel = self.client.get_channel(_CHANNEL_ID) or await self.client.fetch_channel(_CHANNEL_ID)
         after = discord.Object(id=state["after"]) if state["after"] else None
@@ -64,8 +62,6 @@ class LogImport(commands.Cog):
                                     message.author.display_name, message.clean_content, embeds)
             for index, entry in enumerate(entries):
                 if message.created_at >= before.get(entry["category"], started):
-                    continue
-                if entry["category"] in ("chat", "online") and message.created_at < oldest_chat:
                     continue
                 rows.append({**entry, "created_at": message.created_at, "import_id": f"{message.id}:{index}"})
             last, seen = message.id, seen + 1

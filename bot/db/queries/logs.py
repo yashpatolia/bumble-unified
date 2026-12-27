@@ -3,10 +3,6 @@ from typing import Optional
 
 from db.base import BaseQueries
 
-# High-volume categories are pruned; everything else is kept.
-_PRUNED = ("chat", "online")
-_KEEP_DAYS = 90
-_PRUNE_EVERY = 500
 _COLUMNS = ("id", "created_at", "category", "kind", "guild_key", "source", "actor", "target", "message")
 
 
@@ -18,14 +14,9 @@ class LogQueries(BaseQueries):
         with self._cursor() as cur:
             cur.execute(
                 "INSERT INTO bot_logs (category, kind, guild_key, source, actor, target, message) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (category, kind, guild_key, source, actor, target, message),
             )
-            if cur.fetchone()[0] % _PRUNE_EVERY == 0:
-                cur.execute(
-                    "DELETE FROM bot_logs WHERE category IN %s AND created_at < %s",
-                    (_PRUNED, _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=_KEEP_DAYS)),
-                )
 
     def get_logs(self, categories: list, guild_key: str = "", source: str = "", kind: str = "", search: str = "",
                  since: Optional[_dt.datetime] = None, until: Optional[_dt.datetime] = None,
@@ -51,10 +42,11 @@ class LogQueries(BaseQueries):
             )
             return [dict(zip(_COLUMNS, row)) for row in cur.fetchall()]
 
-    def get_log_starts(self) -> dict:
-        """{category: time of its first entry that was recorded live or backfilled, not imported}."""
+    def get_log_starts(self, include_imported: bool = False) -> dict:
+        """{category: time of its first entry}; by default only those recorded live or backfilled."""
         with self._cursor() as cur:
-            cur.execute("SELECT category, MIN(created_at) FROM bot_logs WHERE import_id IS NULL GROUP BY category")
+            where = "" if include_imported else "WHERE import_id IS NULL "
+            cur.execute(f"SELECT category, MIN(created_at) FROM bot_logs {where}GROUP BY category")
             return dict(cur.fetchall())
 
     def add_imported_logs(self, rows: list) -> None:
@@ -65,6 +57,23 @@ class LogQueries(BaseQueries):
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (import_id) DO NOTHING",
                     tuple(row[c] for c in (*_COLUMNS[1:], "import_id")),
                 )
+
+    def get_presence_window(self, since: _dt.datetime, until: _dt.datetime) -> tuple[list, list]:
+        """(join/leave notices, bot disconnects) between the two times, oldest first, for lib/online_at.py."""
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT actor, kind, guild_key, created_at FROM bot_logs "
+                "WHERE category = 'online' AND actor IS NOT NULL AND created_at > %s AND created_at <= %s "
+                "ORDER BY created_at, id",
+                (since, until),
+            )
+            events = cur.fetchall()
+            cur.execute(
+                "SELECT guild_key, created_at FROM bot_logs WHERE category = 'system' "
+                "AND kind IN ('disconnected', 'stopped') AND created_at > %s AND created_at <= %s",
+                (since, until),
+            )
+            return events, cur.fetchall()
 
     def get_log_kinds(self, categories: list) -> list:
         """[(category, kind), ...] that have entries, for the type filter."""
