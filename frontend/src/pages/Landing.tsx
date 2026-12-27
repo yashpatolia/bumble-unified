@@ -11,7 +11,7 @@ const samplePoints = (): ActivityPoint[] =>
 
 const PREVIEW_ATTENTION = [
   { n: 3, label: 'Kick risk (60+ days offline)', tone: 'danger' },
-  { n: 4, label: 'Discord not linked', tone: 'info' },
+  { n: 4, label: 'Inactive (30+ days)', tone: 'info' },
   { n: 2, label: 'Level dropped in 90 days', tone: 'warn' },
 ]
 

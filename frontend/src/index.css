@@ -1,18 +1,18 @@
-/* Pearl: calm, neutral admin theme. Every colour comes from the tokens below, so
-   light/dark (and any future retheme) is a token change, not a component change. */
+/* Mono: black and white admin theme. Every colour comes from the tokens below, so light/dark
+   (and any future retheme) is a token change, not a component change. Colour is kept for status. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root, :root[data-theme='light'] {
-  --bg: #f1f1ee;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f7f7f4;
-  --border: rgba(43, 46, 51, 0.09);
-  --border-strong: rgba(43, 46, 51, 0.18);
-  --text: #2b2e33;
-  --text-2: #7b7f88;
-  --accent: #7f8ab0;
-  --accent-ink: #4a5483;
-  --accent-soft: #e6e8f2;
+  --surface-2: #f4f4f5;
+  --border: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.17);
+  --text: #111111;
+  --text-2: #6b6b70;
+  --accent: #111111;
+  --accent-ink: #111111;
+  --accent-soft: #ececee;
   --good: #4f8a63;
   --good-soft: #e3efe7;
   --warn: #a97b5a;
@@ -26,23 +26,23 @@
   --tier-2: #b5892e;
   --tier-3: #4f8a63;
   --tier-4: #3f7fb5;
-  --tier-5: #2b2e33;
-  --btn-solid: #2b2e33;
+  --tier-5: #111111;
+  --btn-solid: #111111;
   --btn-solid-text: #ffffff;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #15171b;
-  --surface: #1d2025;
-  --surface-2: #23272d;
-  --border: rgba(232, 234, 238, 0.09);
-  --border-strong: rgba(232, 234, 238, 0.2);
-  --text: #e8eaee;
-  --text-2: #8d93a0;
-  --accent: #98a3cc;
-  --accent-ink: #b9c2e6;
-  --accent-soft: #292e44;
+  --bg: #000000;
+  --surface: #0b0b0b;
+  --surface-2: #141414;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --text: #ededed;
+  --text-2: #8f8f8f;
+  --accent: #ededed;
+  --accent-ink: #ffffff;
+  --accent-soft: #1c1c1c;
   --good: #6fb98a;
   --good-soft: #1f2e26;
   --warn: #d1a07a;
@@ -56,16 +56,17 @@
   --tier-3: #4caf6a;
   --tier-4: #4a9de0;
   --tier-5: #ffffff;
-  --btn-solid: #e8eaee;
-  --btn-solid-text: #15171b;
+  --btn-solid: #ededed;
+  --btn-solid-text: #000000;
   color-scheme: dark;
 }
 
 :root {
-  --font-display: 'Spectral', Georgia, serif;
-  --font-body: 'Manrope', system-ui, sans-serif;
-  --radius: 14px;
-  --radius-sm: 9px;
+  --font-display: 'Geist', system-ui, sans-serif;
+  --font-body: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+  --radius: 10px;
+  --radius-sm: 7px;
   --sidebar-w: 248px;
 }
 
@@ -81,7 +82,7 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; cursor: pointer; color: inherit; }
-.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
 .text-muted { color: var(--text-2); }
 .num { font-variant-numeric: tabular-nums; }
 
@@ -94,25 +95,25 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; }
 .sidebar {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px;
-  padding: 22px 14px; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto;
+  padding: 18px 12px; background: var(--bg); border-right: 1px solid var(--border); overflow-y: auto;
 }
-.brand { font-family: var(--font-display); font-style: italic; font-weight: 600; font-size: 25px; padding: 0 10px; letter-spacing: -0.01em; }
-.guild-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--bg); border-radius: 11px; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 20px; padding: 0 10px; letter-spacing: -0.04em; }
+.guild-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; }
 .guild-switch a {
-  display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px; border-radius: 6px;
   font-weight: 600; color: var(--text-2); transition: background 0.15s, color 0.15s;
 }
-.guild-switch a.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.nav-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); padding: 6px 10px 2px; }
+.guild-switch a.active { background: var(--accent-soft); color: var(--text); }
+.nav-label { font-size: 12px; font-weight: 500; color: var(--text-2); padding: 6px 10px 2px; }
 .nav { display: grid; gap: 2px; }
 .nav-link {
-  display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: var(--radius-sm);
-  color: var(--text-2); font-weight: 600; transition: background 0.15s, color 0.15s;
+  display: flex; align-items: center; gap: 11px; padding: 7px 10px; border-radius: var(--radius-sm);
+  color: var(--text-2); font-weight: 500; transition: background 0.15s, color 0.15s;
 }
-.nav-link:hover { background: var(--bg); color: var(--text); }
+.nav-link:hover { background: var(--surface-2); color: var(--text); }
 .nav-link.active { background: var(--accent-soft); color: var(--accent-ink); }
 .sidebar-bottom { margin-top: auto; display: grid; gap: 10px; }
-.health { background: var(--bg); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; font-size: 13px; }
+.health { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 4px; font-size: 13px; }
 .health-row { display: flex; justify-content: space-between; align-items: center; }
 .health .label { color: var(--text-2); }
 .user-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; }
@@ -123,7 +124,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid transparent;
   background: transparent; color: var(--text-2); transition: background 0.15s, color 0.15s;
 }
-.icon-btn:hover { background: var(--bg); color: var(--text); }
+.icon-btn:hover { background: var(--accent-soft); color: var(--text); }
 .main { padding: 26px clamp(20px, 3vw, 56px) 70px; min-width: 0; }
 .mobile-bar { display: none; }
 .icon-btn.sm { width: 26px; height: 26px; border-radius: 7px; border-color: var(--border-strong); }
@@ -134,22 +135,22 @@ button { font: inherit; cursor: pointer; color: inherit; }
 /* ── Page header ── */
 .crumb { font-size: 13px; color: var(--text-2); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 20px; }
-.page-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -0.01em; }
+.page-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.15; letter-spacing: -0.03em; }
 .page-title small { font-family: var(--font-body); font-size: 14px; font-weight: 500; color: var(--text-2); margin-left: 10px; letter-spacing: 0; }
 .head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.section-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); font-weight: 700; margin: 26px 0 10px; }
+.section-label { font-size: 13px; color: var(--text-2); font-weight: 500; margin: 26px 0 10px; }
 
 /* ── Cards ── */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-pad { padding: 18px 20px; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 20px 6px; }
-.card-title { font-family: var(--font-display); font-weight: 600; font-size: 19px; }
+.card-title { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
 .card-sub { font-size: 12.5px; color: var(--text-2); }
 
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .kpi { padding: 16px 20px; }
 .kpi .k-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.kpi .k-value { font-family: var(--font-display); font-weight: 600; font-size: 34px; line-height: 1.2; }
+.kpi .k-value { font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1.3; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .kpi .k-sub { font-size: 12.5px; color: var(--text-2); }
 
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
@@ -209,16 +210,16 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .chip.active { background: var(--btn-solid); color: var(--btn-solid-text); border-color: var(--btn-solid); }
 .chip .n { opacity: 0.7; font-weight: 500; }
 
-.tabs { display: flex; gap: 4px; padding: 3px; background: var(--bg); border-radius: 11px; width: fit-content; }
-.tab { padding: 6px 14px; border: 0; background: transparent; border-radius: 8px; font-weight: 600; color: var(--text-2); font-size: 13px; }
-.tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; width: fit-content; }
+.tab { padding: 6px 14px; border: 0; background: transparent; border-radius: 6px; font-weight: 500; color: var(--text-2); font-size: 13px; }
+.tab.active { background: var(--accent-soft); color: var(--text); }
 .tab-dot { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
 /* ── Tables ── */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th {
-  font-size: 12px; font-weight: 700; color: var(--text-2); text-align: left; padding: 9px 18px; background: var(--surface-2);
+  font-size: 12px; font-weight: 500; color: var(--text-2); text-align: left; padding: 9px 18px; background: var(--surface-2);
   border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); white-space: nowrap; user-select: none;
 }
 th.sortable { cursor: pointer; }
@@ -257,7 +258,7 @@ tbody tr:hover td { background: var(--surface-2); }
 .chart-grid { stroke: var(--border); stroke-width: 1; }
 .chart-axis { fill: var(--text-2); font-size: 11px; font-family: var(--font-body); }
 .chart-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.chart-area { fill: var(--accent); opacity: 0.14; }
+.chart-area { fill: var(--accent); opacity: 0.07; }
 .chart-dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 .chart-cursor { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
 .chart-tip { position: absolute; pointer-events: none; background: var(--btn-solid); color: var(--btn-solid-text); padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; transform: translate(-50%, -120%); }
@@ -275,15 +276,15 @@ tbody tr:hover td { background: var(--surface-2); }
 
 /* ── Modal ── */
 .modal-overlay { position: fixed; inset: 0; background: rgba(15, 16, 19, 0.5); display: grid; place-items: center; z-index: 50; padding: 20px; animation: rise 0.2s both; }
-.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; width: min(440px, 100%); padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25); }
-.modal-title { font-family: var(--font-display); font-weight: 600; font-size: 22px; margin-bottom: 16px; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: min(440px, 100%); padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25); }
+.modal-title { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.02em; margin-bottom: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 /* ── Home / guild cards ── */
 .guild-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .guild-card { display: block; padding: 22px; transition: border-color 0.15s, transform 0.2s; }
 .guild-card:hover { border-color: var(--accent); transform: translateY(-2px); }
-.guild-card .g-name { font-family: var(--font-display); font-weight: 600; font-size: 24px; margin: 10px 0 2px; }
+.guild-card .g-name { font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: -0.02em; margin: 10px 0 2px; }
 .guild-card .g-foot { margin-top: 18px; color: var(--accent-ink); font-weight: 700; display: flex; gap: 6px; align-items: center; }
 
 /* ── Dyes ── */
@@ -313,7 +314,7 @@ button.dye-swatch { font: inherit; color: inherit; width: 100%; cursor: pointer;
 /* ── Login ── */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; position: relative; }
 .login-card { width: min(420px, 100%); padding: 38px 34px; text-align: center; }
-.login-card h1 { font-family: var(--font-display); font-style: italic; font-weight: 600; font-size: 46px; letter-spacing: -0.02em; }
+.login-card h1 { font-family: var(--font-display); font-weight: 700; font-size: 40px; letter-spacing: -0.045em; }
 .login-card p { color: var(--text-2); margin: 8px 0 24px; }
 .login-theme { position: absolute; top: 18px; right: 18px; }
 
@@ -341,8 +342,8 @@ button.dye-swatch { font: inherit; color: inherit; width: 100%; cursor: pointer;
 .landing-bar { display: flex; align-items: center; justify-content: space-between; padding: 20px clamp(20px, 5vw, 88px); }
 .landing-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(32px, 5vw, 96px); align-items: center; padding: clamp(24px, 6vh, 80px) clamp(20px, 5vw, 88px) 56px; }
 .eyebrow { display: inline-block; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); padding: 5px 12px; border-radius: 99px; }
-.landing-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(46px, 6.4vw, 98px); line-height: 0.98; letter-spacing: -0.025em; margin: 18px 0 18px; }
-.landing-title em { color: var(--accent); }
+.landing-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(44px, 5.8vw, 86px); line-height: 1; letter-spacing: -0.045em; margin: 18px 0 18px; }
+.landing-title em { color: var(--text-2); font-style: normal; }
 .landing-sub { font-size: clamp(15px, 1.25vw, 18px); color: var(--text-2); max-width: 46ch; line-height: 1.6; }
 .landing-cta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 28px; }
 .landing-preview { position: relative; display: grid; gap: 14px; padding: 8px 0 24px; }
@@ -352,7 +353,7 @@ button.dye-swatch { font: inherit; color: inherit; width: 100%; cursor: pointer;
 .preview-attn { width: min(340px, 82%); margin-left: auto; margin-top: -34px; position: relative; box-shadow: 0 24px 50px -24px rgba(43, 46, 51, 0.4); padding-bottom: 6px; }
 .landing-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 48px); padding: 40px clamp(20px, 5vw, 88px) 56px; border-top: 1px solid var(--border); }
 .feature-icon { width: 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; margin-bottom: 14px; }
-.landing-features h3 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin-bottom: 6px; }
+.landing-features h3 { font-family: var(--font-display); font-weight: 600; font-size: 16px; letter-spacing: -0.01em; margin-bottom: 6px; }
 .landing-features p { color: var(--text-2); font-size: 14px; line-height: 1.6; }
 .landing-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 22px clamp(20px, 5vw, 88px); border-top: 1px solid var(--border); color: var(--text-2); font-size: 13px; }
 @media (max-width: 1000px) {

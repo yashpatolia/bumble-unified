@@ -55,7 +55,7 @@ export function FilterLogCard() {
                       {e.source === 'discord' ? 'Discord' : e.guild_key?.toUpperCase()}{e.chat === 'officer' ? ', officer chat' : ''}
                     </div>
                   </td>
-                  <td style={{ width: '100%', overflowWrap: 'anywhere' }}>{e.message}</td>
+                  <td style={{ width: '100%', overflowWrap: 'anywhere' }}><div style={{ minWidth: 240 }}>{e.message}</div></td>
                   <td>
                     {!e.matches?.length
                       ? <span className="card-sub">Not recorded</span>
