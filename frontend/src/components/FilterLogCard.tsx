@@ -41,6 +41,7 @@ export function FilterLogCard() {
                 <th>When</th>
                 <th>Player</th>
                 <th>Message</th>
+                <th>Typed, then filter word</th>
                 <th>Result</th>
               </tr>
             </thead>
@@ -55,6 +56,17 @@ export function FilterLogCard() {
                     </div>
                   </td>
                   <td style={{ width: '100%', overflowWrap: 'anywhere' }}>{e.message}</td>
+                  <td>
+                    {!e.matches?.length
+                      ? <span className="card-sub">Not recorded</span>
+                      : e.matches.map((m, i) => (
+                        <div key={i} style={{ whiteSpace: 'nowrap' }}>
+                          <span className="mono">{m.typed}</span>
+                          <span className="card-sub"> matched </span>
+                          <b>{m.word}</b>
+                        </div>
+                      ))}
+                  </td>
                   <td><span className={`badge ${ACTIONS[e.action].badge}`}>{ACTIONS[e.action].label}</span></td>
                 </tr>
               ))}

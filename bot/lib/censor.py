@@ -56,6 +56,21 @@ def is_filtered(text: str) -> bool:
     return censor(text) != text
 
 
+def find_matches(text: str) -> list[dict]:
+    """[{"typed", "word"}] for each filter word the text trips: what the player wrote and the
+    entry it matched, for the filter log. Every matching word is listed, not only the first."""
+    from lib.shared_settings import get_automute_words, get_censor_words  # lazy, as in censor()
+    added = set(get_censor_words()).union(get_automute_words())
+    # One word at a time, under the same rules as the combined pattern censor() uses.
+    patterns = [(w, _build_pattern.__wrapped__(frozenset({w}))) for w in sorted(added)]
+    patterns += [(w, _build_pattern.__wrapped__(frozenset(), frozenset({w}))) for w in _BASE_WORDS]
+    found = {}
+    for word, pattern in patterns:
+        for m in pattern.finditer(text):
+            found.setdefault((m.group(0).lower(), word), {"typed": m.group(0), "word": word})
+    return list(found.values())
+
+
 def censor(text: str) -> str:
     """Replace each blocked word (auto mute words included) with asterisks of the same length."""
     from lib.shared_settings import get_automute_words, get_censor_words  # lazy: lib is imported before the DB is needed

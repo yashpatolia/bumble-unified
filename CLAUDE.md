@@ -284,7 +284,7 @@ bumble-unified/
 - **Online/offline notices**: `lib/presence.py` holds `joined.`/`left.` lines for 15s and posts one embed (green names joined, red left). A join and leave by the same player inside the window cancel out. Pending notices are lost on a restart.
 - **Outgoing chat**: a Discord message the chat filter matches is not sent to any guild (it stays in Discord). Discord messages are collapsed to one line (and rejected if over 250 characters); the cross-guild relay and command replies go through `lib/chat_text.py::fit_chat()`, which truncates at 256.
 - **Auto mute** (`lib/automute.py`): a guild chat message (in game, or from the Discord bridge channel) matching `censor.py::is_automute()` sends `/guild mute <ign> 1h` from the sender's guild bot, unless a mute is already running. The mute line hands out the muted role as usual. The officer channel gets a log with an Unmute button (that guild's staff or exec). Officer chat is exempt, `.commands` in a matching message are not run, and an unlinked Discord sender is only logged.
-- **Filter log**: every message the filter stops is written to `filter_log` (migration 034) with its result (`blocked`, `muted`, `mute_failed`, `mute_skipped`). `bridge.py` records plain filtered ones; `auto_mute()` records the ones it handles, so each message appears once. Words only masked in the panel chat feed are not separate entries.
+- **Filter log**: every message the filter stops is written to `filter_log` (migration 034) with its result (`blocked`, `muted`, `mute_failed`, `mute_skipped`). `bridge.py` records plain filtered ones; `auto_mute()` records the ones it handles, so each message appears once. Words only masked in the panel chat feed are not separate entries. Each entry also stores `matches` (`censor.py::find_matches()`, migration 037): what was typed and the filter word it matched, worked out when logged.
 - **@name pings**: `lib/mentions.py::resolve_mentions()` turns `@name` in guild chat into a real `<@id>` for the Discord relay only (in-game relay, panel chat and message logs stay ping-free). A name matches a linked member's Minecraft name, then a linked member's Discord name, then a server member's username/display name; zero or several matches means no ping. At most 3 distinct pings per message. `@everyone`, `@here`, `<@&role>` and hand-typed `<@id>` are defused with a zero-width space, and every webhook send passes `allowed_mentions_for(ids)` so Discord refuses anything else. Muted players need no handling: Hypixel blocks their guild chat before it reaches the bot.
 - `.commands` in Minecraft or Discord chat are routed to `bridge_commands()` via `run_coroutine_threadsafe` (Mineflayer callbacks run in a thread, not the asyncio event loop).
 
@@ -686,6 +686,7 @@ filter_log (
     source      TEXT,                 -- 'game' / 'discord'
     chat        TEXT,                 -- 'guild' / 'officer'
     message     TEXT,
+    matches     JSONB,                -- [{typed, word}]; NULL on older entries
     action      TEXT                  -- 'blocked' / 'muted' / 'mute_failed' / 'mute_skipped'
 );
 ```

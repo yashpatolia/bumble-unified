@@ -197,6 +197,7 @@ export interface FilterLogEntry {
   chat: 'guild' | 'officer'
   message: string
   action: 'blocked' | 'muted' | 'mute_failed' | 'mute_skipped'
+  matches: { typed: string; word: string }[] | null
 }
 
 export interface SharedSettings {
