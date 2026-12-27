@@ -1,7 +1,9 @@
 import re
 
 _RANK_HEADER = re.compile(r"^-+\s+(.+?)\s+-+$")
-_SKIP_WORDS = {"Guild", "Total", "Online", "Members", "The"}
+# Every name in /guild list and /guild online is followed by a status dot. Anything else that
+# lands in the buffer while we wait (lobby joins such as "X slid into the lobby!") has none.
+_MEMBER = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z0-9_]{3,16})(?:\s+\[[\w+]+\])?\s*[●•]")
 
 
 def parse_guild_list(lines: list) -> list:
@@ -16,22 +18,10 @@ def parse_guild_list(lines: list) -> list:
         if m:
             current_rank = m.group(1).strip()
             continue
-        clean = re.sub(r"\[[\w+]+\]", "", line).replace("●", "").replace("•", "")
-        for token in clean.split():
-            if re.match(r"^[A-Za-z0-9_]{3,16}$", token) and token not in _SKIP_WORDS:
-                members.append({"ign": token, "rank": current_rank})
+        members += [{"ign": ign, "rank": current_rank} for ign in _MEMBER.findall(line)]
     return members
 
 
 def parse_online_igns(lines: list) -> set:
     """Parse /guild online output into a set of online IGNs."""
-    online = set()
-    for line in lines:
-        line = line.strip()
-        if not line or ":" in line or "--" in line:
-            continue
-        clean = re.sub(r"\[[\w+]+\]", "", line).replace("●", "").replace("•", "")
-        for token in clean.split():
-            if re.match(r"^[A-Za-z0-9_]{3,16}$", token) and token not in _SKIP_WORDS:
-                online.add(token)
-    return online
+    return {ign for line in lines if ":" not in line for ign in _MEMBER.findall(line)}
