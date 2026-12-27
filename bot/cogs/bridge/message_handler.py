@@ -16,6 +16,7 @@ from lib.join_accept import AcceptButton, post_join_request
 from lib.mutes import parse_mute, parse_unmute, record_mute, record_unmute, sync_mute_roles
 from lib.offload import offload
 from lib.rankup import guild_rank_change
+from lib.chat_text import fit_chat
 from lib.relay import relay_to_other_guilds
 from lib.role_sync import sync_member_roles
 from player import skyblock
@@ -223,6 +224,12 @@ class GuildMessageHandler(commands.Cog):
                     asyncio.run_coroutine_threadsafe(
                         post_join_request(self.client, config.key, player.username, embed), self._loop)
                     logs.send(embed=embed)
+                    # Both guilds' officer chat in game, tagged with the guild being applied to.
+                    # The game mode icon is left out: it is an emoji Minecraft chat cannot show.
+                    text = fit_chat(f"/oc [{config.short_name}] {player.username} requested to join! [Level: {skyblock_level:.2f}]")
+                    for other in self.client.guilds_state.values():
+                        if other.bot:
+                            other.bot.chat(text)
                 except Exception as e:
                     logging.error(e)
 
