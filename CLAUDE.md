@@ -445,7 +445,7 @@ bumble-unified/
 - `lib/validators.ts::isValidDiscordId()` — the `/^\d{17,20}$/` check duplicated between `GuildMembers.tsx`'s link modal and `Users.tsx`'s create-user form.
 
 ### `frontend/src/pages/*.tsx`
-- `Landing.tsx` - public landing page shown at `/` to signed-out visitors (signed-in users get `Home` at the same path; see the conditional route in `App.tsx`). Hero plus a live-rendered product preview (sample data only), feature blurbs, and a Discord sign-in CTA.
+- `Landing.tsx` - public landing page shown at `/` to signed-out visitors (signed-in users get `Home` at the same path; see the conditional route in `App.tsx`). "Two guilds. One chat." headline, Discord and guest buttons, the same sample conversation shown in Kindergarten, Discord and University (made-up names, never real chat or counts), and three short feature blurbs.
 - `Login.tsx` - Discord OAuth2 login card, reached at `/login` (OAuth errors redirect here) (plus a dev-only bypass button).
 - `Home.tsx` - guild picker with live connection badges.
 - `GuildOverview.tsx` - KPI row (members, online, average level, Discord linked), the activity graph, the average-level trend graph, Needs attention, guild chat, top climbers, and bot start/stop/restart for permitted users.
