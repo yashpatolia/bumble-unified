@@ -11,6 +11,9 @@ from functools import lru_cache
 # - Other words of 5 letters or more also match inside a longer word (diddyw, xxdiddy). Shorter
 #   ones match like the default words, so a 3 letter word does not catch every word that starts
 #   with it. An entry may be a phrase with spaces; phrases also match as whole words.
+# The green light list ("greenlight") overrides both: a match that lies inside a green lit word or
+# phrase is ignored. Those match exactly as written (any case), as whole words, with no leetspeak,
+# stretching or suffixes, so a green lit "niger" can never let a slur with a doubled letter through.
 # Only decides how these match while they are on the censor list, not whether they are filtered.
 DEFAULT_WORDS = frozenset([
     "fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "cock", "piss",
@@ -46,11 +49,28 @@ def _build_pattern(added: frozenset, base: frozenset = frozenset()) -> re.Patter
     return re.compile("|".join(parts), re.IGNORECASE)
 
 
+@lru_cache(maxsize=4)
+def _greenlight_pattern(words: frozenset) -> re.Pattern:
+    ordered = sorted(words, key=len, reverse=True)
+    return re.compile(f"(?<!{_ALNUM})(?:{'|'.join(map(re.escape, ordered))})(?!{_ALNUM})", re.IGNORECASE)
+
+
+def _blocked_matches(pattern: re.Pattern, text: str) -> list[re.Match]:
+    """The pattern's matches in the text, minus those covered by a green lit word."""
+    from lib.shared_settings import get_greenlight_words  # lazy, as in _word_sets()
+    matches = list(pattern.finditer(text))
+    words = frozenset(get_greenlight_words()) if matches else frozenset()
+    if not words:
+        return matches
+    allowed = [m.span() for m in _greenlight_pattern(words).finditer(text)]
+    return [m for m in matches if not any(a <= m.start() and m.end() <= b for a, b in allowed)]
+
+
 def is_automute(text: str) -> bool:
     """True if the text contains a word from the auto mute list (lib/automute.py)."""
     from lib.shared_settings import get_automute_words  # lazy, as in censor()
     words = frozenset(get_automute_words())
-    return bool(words) and _build_pattern(words).search(text) is not None
+    return bool(words) and bool(_blocked_matches(_build_pattern(words), text))
 
 
 def is_filtered(text: str) -> bool:
@@ -75,14 +95,18 @@ def find_matches(text: str) -> list[dict]:
     patterns += [(w, _build_pattern.__wrapped__(frozenset(), frozenset({w}))) for w in sorted(base)]
     found = {}
     for word, pattern in patterns:
-        for m in pattern.finditer(text):
+        for m in _blocked_matches(pattern, text):
             found.setdefault((m.group(0).lower(), word), {"typed": m.group(0), "word": word})
     return list(found.values())
 
 
 def censor(text: str) -> str:
-    """Replace each blocked word (auto mute words included) with asterisks of the same length."""
+    """Replace each blocked word (auto mute words included) with asterisks of the same length.
+    Green lit words are left as they are."""
     added, base = _word_sets()
     if not added and not base:
         return text  # an empty pattern would match everywhere
-    return _build_pattern(added, base).sub(lambda m: "*" * len(m.group(0)), text)
+    chars = list(text)
+    for m in _blocked_matches(_build_pattern(added, base), text):
+        chars[m.start():m.end()] = "*" * len(m.group(0))
+    return "".join(chars)

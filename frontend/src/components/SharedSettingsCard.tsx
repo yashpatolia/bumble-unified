@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { SharedSettings } from '../types'
+import { FilterLogCard } from './FilterLogCard'
 
 const parseWords = (v: string) => Array.from(new Set(v.split(',').map(w => w.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean)))
 // Plain character order, matching the server: a space sorts before letters.
@@ -20,6 +21,7 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
   if (!data) return <p className="text-muted">Loading...</p>
 
   return (
+    <>
     <div className="card reveal" style={{ '--i': 4 } as React.CSSProperties}>
       <div className="card-head">
         <span className="card-title">Chat filter</span>
@@ -33,18 +35,27 @@ export function SharedSettingsCard({ canEdit }: { canEdit: boolean }) {
           canEdit={canEdit} onSaved={setData}>
           Saying one of these in guild chat, in game or from Discord, guild mutes the sender for 1 hour and logs it in the officer channel with an Unmute button. Officer chat is exempt. These words are also filtered like the list above.
         </WordList>
+        <WordList id="greenlight-words" label="Green light words" field="greenlight_words" words={data.greenlight_words}
+          canEdit={canEdit} onSaved={setData}>
+          Words that are never blocked or auto muted, even when one of the lists above would catch them. Only the exact word counts (any capitals), so add plurals and other forms separately. A phrase allows its words only when typed together.
+        </WordList>
       </div>
       {data.updated_by && data.updated_at && (
         <p className="card-sub" style={{ padding: '0 20px 14px' }}>Last changed by {data.updated_by} on {new Date(data.updated_at).toLocaleString()}.</p>
       )}
     </div>
+    {canEdit && (
+      <FilterLogCard greenlight={data.greenlight_words}
+        onGreenlight={async word => setData(await api.addGreenlightWord(word))} />
+    )}
+    </>
   )
 }
 
 interface WordListProps {
   id: string
   label: string
-  field: 'censor_words' | 'automute_words'
+  field: 'censor_words' | 'automute_words' | 'greenlight_words'
   words: string[]
   canEdit: boolean
   onSaved: (d: SharedSettings) => void
@@ -56,6 +67,14 @@ function WordList({ id, label, field, words, canEdit, onSaved, children }: WordL
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+
+  // A word added from the filter log joins the box, keeping any unsaved edits in it.
+  const known = useRef(words)
+  useEffect(() => {
+    const added = words.filter(w => !known.current.includes(w))
+    known.current = words
+    if (added.length) setText(t => sortWords(Array.from(new Set([...parseWords(t), ...added]))).join(', '))
+  }, [words])
 
   const parsed = parseWords(text)
   const error = parsed.some(w => !/^(?=.{2,50}$)[a-z0-9]+( [a-z0-9]+)*$/.test(w))

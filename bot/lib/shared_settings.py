@@ -39,6 +39,11 @@ def get_automute_words() -> list[str]:
     return list(_stored("automute").get("words", []))
 
 
+def get_greenlight_words() -> list[str]:
+    """Words the filter and auto mute never stop (lib/censor.py)."""
+    return list(_stored("greenlight").get("words", []))
+
+
 def get_muted_role():
     """The Discord role id given to guild-muted members, or None if turned off on the panel."""
     role_id = _stored("muted_role").get("role_id", MUTED_ROLE_DEFAULT)
