@@ -139,6 +139,14 @@ export function MenuIcon(p: IconProps) {
   )
 }
 
+export function CloseIcon(p: IconProps) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
 export function CheckCircleIcon(p: IconProps) {
   return (
     <svg {...base} {...p}>

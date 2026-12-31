@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { api } from '../api'
 import { useAuth } from '../App'
 import { usePolling } from '../hooks/usePolling'
-import { DropletIcon, GearIcon, LogoutIcon, MenuIcon, ShieldIcon, TrophyIcon, UsersIcon, BotIcon, SlidersIcon, GlobeIcon, ListIcon } from './icons'
+import { DropletIcon, GearIcon, LogoutIcon, MenuIcon, ShieldIcon, TrophyIcon, UsersIcon, BotIcon, SlidersIcon, GlobeIcon, ListIcon, CloseIcon } from './icons'
 import { canViewLogs } from '../lib/perms'
 import { ThemeToggle } from './ThemeToggle'
 import type { GuildStatus } from '../types'
@@ -30,6 +30,12 @@ export default function AppShell() {
 
   usePolling(() => { api.bots().then(setBots).catch(() => {}) }, 15_000)
   useEffect(() => { setNavOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!navOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navOpen])
 
   const routeGuild = currentGuildKey(pathname)
   // The switcher remembers the last guild you looked at, so Dyes/Admin pages keep your place.
@@ -43,8 +49,12 @@ export default function AppShell() {
 
   return (
     <div className={`shell${navOpen ? ' nav-open' : ''}`}>
-      <aside className="sidebar">
-        <Link to="/" className="brand">Bumble</Link>
+      {/* A link to the page you are already on does not change the path, so links close it too. */}
+      <aside className="sidebar" onClick={e => { if ((e.target as HTMLElement).closest('a')) setNavOpen(false) }}>
+        <div className="sidebar-head">
+          <Link to="/" className="brand">Bumble</Link>
+          <button className="icon-btn nav-close" onClick={() => setNavOpen(false)} aria-label="Close menu"><CloseIcon /></button>
+        </div>
 
         <div className="guild-switch">
           {GUILDS.map(g => (
@@ -93,6 +103,8 @@ export default function AppShell() {
           )}
         </div>
       </aside>
+
+      {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} />}
 
       <div style={{ minWidth: 0 }}>
         <div className="mobile-bar">
