@@ -167,7 +167,7 @@ Secrets and Discord IDs live in `.env` (see [example.env](example.env) for the f
 | `HYPIXEL_API_KEY` | Hypixel API key, limited to 300 requests per 5 minutes and shared by every feature |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `KINDERGARTEN_USERNAME` / `UNIVERSITY_USERNAME` | Microsoft accounts for the Minecraft bots |
-| `MINECRAFT_VERSION` | Protocol version the bots connect with: `26.1` to join SkyBlock, default `1.8.9`. Bots fall back to 1.8.9 on their own if 26.1 keeps disconnecting |
+| `MINECRAFT_VERSION` | Protocol version the bots connect with: `26.4.1` to join SkyBlock, default `1.8.9`. Bots fall back to 1.8.9 on their own if 26.4.1 keeps disconnecting |
 | `BRIDGE_CHANNEL` / `OFFICER_CHANNEL` | Webhook URLs for the bridge channels |
 | `*_STAFF_ROLE_ID`, `EXEC_ROLE_ID` | Roles that gate slash commands |
 | `PANEL_DISCORD_CLIENT_ID` / `_SECRET` / `PANEL_REDIRECT_URI` | Discord OAuth2 app for panel login |

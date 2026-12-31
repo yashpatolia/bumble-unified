@@ -108,6 +108,7 @@ bumble-unified/
 │       └── ...
 │
 └── bot/                      # All Python + Node bot code
+    ├── test_mode.py          # `python bot/main.py --test`: one test account signs in by device code and tries SkyBlock on 26.4.1 (no Discord or database)
     ├── main.py               # Bot process entry point — Discord client, GuildState, Mineflayer, IPC server
     ├── web_main.py           # Web panel process entry point — runs migrations, serves FastAPI panel
     ├── bot_ipc.py            # create_ipc_app(client) — internal FastAPI app exposed only on localhost
@@ -117,8 +118,7 @@ bumble-unified/
     ├── package.json          # Node.js dependencies (Mineflayer, skyhelper-networth, patch-package)
     ├── js_deps.js            # Loads every Node package the Python side uses, from bot/node_modules
     ├── mc_patches.js         # Runtime Mineflayer fixes applied to each bot (resource pack reply, chat during server switches)
-    ├── patches/              # patch-package patches applied to node_modules on every npm install/ci
-    │   └── mineflayer+4.39.0.patch # Vanilla-accurate movement packets (tick_end, player_input, position reminder)
+    ├── patches/              # patch-package patches applied on every npm install/ci (none at the moment)
     │
     ├── db/
     │   ├── __init__.py       # Exports `manager` singleton (DatabaseManager instance), reads DATABASE_URL
@@ -243,8 +243,7 @@ bumble-unified/
 - Node packages are loaded through `require("./js_deps.js")`, never a bare `require("mineflayer")`: JSPyBridge resolves bare names from its own private `node_modules` inside the Python venv, which ignores `bot/package.json` and silently keeps whatever version it auto-installed first. `js_deps.js` does plain CommonJS `require()`s from `bot/`, so `bot/package.json` + `bot/package-lock.json` are what actually runs.
 - `start_mineflayer()` creates each bot with `{**config.mc_options, "version": state.version}` and immediately calls `apply_mc_patches(bot)` (`mc_patches.js`): it fixes Mineflayer answering a resource pack with an all-zero UUID (Hypixel's SkyBlock servers force a pack during the configuration phase and hang forever without a reply for the real id; fixed upstream in PrismarineJS/mineflayer#4061 but not yet released), and holds `bot.chat()` calls made while the connection is mid server switch (`_client.state === 'configuration'`), because a chat packet sent then makes Hypixel close the socket.
 - `mc_patches.js` also drops chat messages while `bot.chatDisabled` is set (the panel's game chat toggle, for a muted account): anything that is not a command, plus chat commands such as `/gc`, `/oc` and `/msg`. Other commands (`/g list`, `/g kick`, `/g mute`) still go through. Send all game chat through `bot.chat()` so this keeps covering it. Both `bot.chat()` wrappers go through `whenChatReady()`: Mineflayer's `inject_allowed` has usually fired before Python attaches the patches, so a wrapper that only waited for it was never installed.
-- Mineflayer's movement packets are fixed by `patches/mineflayer+4.39.0.patch` (patch-package, applied by `npm ci`'s postinstall). It ports `lib/plugins/physics.js` from u9g's mineflayer `v4.39.0-allprs.3` build (PrismarineJS/mineflayer#4063 and #4068): `tick_end` at the end of every physics tick, `player_input`, a tick-counted position reminder and real `hasHorizontalCollision`. Without it Hypixel never sends the bot its per-tick `ping`s and, ~43s after joining SkyBlock, says "Out of sync, check your internet connection!" and moves it to Limbo. Do **not** disable physics (`physicsEnabled = false`) to keep the bot still: the bot then reports itself airborne, Hypixel's anticheat flags it as flying and kicks it off SkyBlock within ~20s. With no control state set, physics just keeps it standing on the ground like an idle vanilla client.
-- When bumping Mineflayer, re-check whether these fixes have landed upstream; if the patch no longer applies, `npm ci` fails loudly. Recreate it with `npx patch-package mineflayer` after editing `node_modules/mineflayer`, or delete it once upstream covers it.
+- **26.4.1 comes from unmerged third-party forks** (VolmitSoftware, behind PrismarineJS/mineflayer#4263 and its companion PRs), pinned to exact commits in `bot/package.json`: `mineflayer` as a dependency, `minecraft-protocol`, `minecraft-data`, `prismarine-chunk`, `prismarine-item`, `prismarine-physics` and `prismarine-windows` under `overrides`. Review the diff before moving any pin (this code handles the Microsoft sign-in token), and go back to npm releases once upstream supports 26.4. Our old movement packet patch does not apply to the fork and was removed; if Hypixel says "Out of sync, check your internet connection!" about 43s after joining SkyBlock, the movement packets need fixing again. Do **not** disable physics (`physicsEnabled = false`): Hypixel's anticheat then kicks the bot for flying.
 
 ### `bot/web_main.py`
 - Separate process entry point for the web panel. Applies DB migrations, then serves `web/app.py`'s FastAPI app with uvicorn on `PANEL_PORT`.
@@ -336,7 +335,7 @@ bumble-unified/
 - `/apply` reads the applicant's profile off the event loop (`asyncio.to_thread`), answers an unknown IGN or Hypixel error without creating a ticket, and posts an embed in the new ticket: Skyblock level, Catacombs level, slayer levels, which rank they would hold against the guild's live requirements (`get_rank_requirements`), how far the next rank is, and a footer if they are already on a roster. The embed carries an "Accept and invite" button (`AcceptButton`, a `DynamicItem` whose custom_id holds the guild key and IGN, so it survives restarts): staff of that guild click it to send `/guild invite <ign>` from that guild's bot and post the result in the ticket.
 
 ### `utils/command_handler.py`
-- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches (via the `COMMANDS` table) `.help [name]` (usage lines in `_USAGE`; add one for every new command, and to `_LISTED`), `.rank [ign]`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.kuudra` (Infernal Kuudra completions on the selected profile), `.mp`, `.bank`, `.chim <mf>`, `.petscore`/`.ps`, `.ga [ign]` (garden: pests killed from the bestiary, unique visitors served from `/v2/skyblock/garden`).
+- `bridge_commands(client, message, username, guild_rank, chat_state, config)` accepts `?` as an alternative prefix (`?lvl` is rewritten to `.lvl`; `bridge.py` detects both) and dispatches (via the `COMMANDS` table) `.help [name]` (usage lines in `_USAGE`; add one for every new command, and to `_LISTED`), `.rank [ign]`, `.lvl`, `.hlvl`, `.nw`, `.sacks`/`.sax`, `.slayer`/`.slayers`, `.slayerxp <type>`, `.cata`, `.rtc`, `.rtca`, `.rtcaf`, `.pb`, `.kuudra` (Infernal Kuudra completions on the selected profile), `.mp`, `.bank`, `.chim <mf>`, `.petscore`/`.ps`, `.ga [ign]` (garden: pests killed from the bestiary, unique visitors served from `/v2/skyblock/garden`), `.warpout [ign]` (`utils/warpout.py`: the BU bot goes to SkyBlock, parties the player, `/p warp`s, disbands and stays in SkyBlock; one at a time, queue of 10, needs 26.1+; Hypixel's replies are awaited through `lib/chat_wait.py`).
 - Each handler is a private `async` function that returns `(display_name, response_text, raw_username)`. The dispatcher sends the response to all guild bots and the appropriate webhook.
 - There is no in-game `.ranks` command anymore — rank auto-updates happen continuously via `cogs/tasks/member_refresh.py` and immediately on join via `message_handler.py`'s `_auto_fetch_and_rank()`.
 
@@ -376,7 +375,7 @@ bumble-unified/
 ### `web/routes/guild_config.py` + `lib/guild_settings.py`
 - `GET /api/bots/{key}/config` (`require_auth`) returns the guild's rank ladder (lowest first, with Hypixel labels, current and default levels, and `editable: false` for the lowest/default rank) plus the attention thresholds and `tab_updates`: who last changed each Config tab (`guild_config.tab_updates`, migration 035). One Save sends every tab, so `PUT` compares the values before and after and stamps only the tabs that differ (`TAB_FIELDS`; add new settings there). `PUT` (`require_manage_config`) validates and saves them to `guild_config` (migration 022). The same endpoint carries `activity` (message colour tiers, stored in `guild_config.activity_tiers`, migration 023, shape `{d90: {...}, total: {...}}`). Rank levels must be whole numbers strictly increasing up the ladder; attention days must increase low activity < inactive < kick risk.
 - Rank requirements are used by `cogs/tasks/member_refresh.py` and `cogs/bridge/message_handler.py` through `get_rank_requirements(config)`: built-in env values from `config.py` (`GuildConfig.ranks`) with DB overrides on top, cached 20s so a panel change reaches the bot without a restart. Every rank is editable, the lowest included; a member at or below the lowest rank's number keeps their rank.
-- The same `PUT` also takes `minecraft_version` (`26.1` or `1.8.9`, stored in `guild_config.minecraft_version`, migration 025), applied the next time that bot restarts.
+- The same `PUT` also takes `minecraft_version` (`26.4.1` or `1.8.9`, stored in `guild_config.minecraft_version`, migration 025), applied the next time that bot restarts.
 
 ### `web/routes/settings.py` + `lib/shared_settings.py` + dye catalog routes
 - `GET /api/settings` (`require_auth`) / `PUT` (word lists need Manage Filter, the muted role Manage Config): shared settings for both guilds, stored in `bot_settings` (migration 025) as one JSON value per key: `censor` (`words`, every word `lib/censor.py` filters; migration 038 seeded it with `DEFAULT_WORDS`, which can be removed there and keep whole-word matching while listed; this replaced the `CHAT_CENSOR_WORDS` env var), `automute` (`words`, see `lib/automute.py`; also filtered like censored words) and `greenlight` (`words`, empty until staff add some: `lib/censor.py` ignores any filter or auto mute match lying inside one, matched as the exact whole word or phrase with no leetspeak, stretching or suffixes). Each list has its own Save button and is stored in alphabetical order (spaces included). Read through a 20s cache in both processes.
@@ -428,7 +427,7 @@ bumble-unified/
 - `ThemeProvider`/`useTheme()` hold `light | gray | dark`, set `data-theme` on `<html>`, and persist to `localStorage.theme`. An inline script in `frontend/index.html` sets the attribute before first paint (initial value: saved choice, else dark), so there is no flash. `ThemeToggle` is the icon button that cycles light, gray, dark, used in the sidebar, mobile bar and login page.
 
 ### `frontend/src/components/AppShell.tsx`
-- Layout: fixed left sidebar (wordmark, BK/BU guild switcher with live connected dots, per-guild Overview/Members/Leaderboard, Tools: Dyes, Global settings, Admin and Users, a Bot health card, user chip with theme toggle and logout) plus `<main>` rendering the page via `<Outlet/>`. The switcher remembers the last guild in `localStorage.last_guild` so tool pages keep your place. Below 860px the sidebar becomes a slide-in drawer opened from a top bar.
+- Layout: fixed left sidebar (wordmark, BK/BU guild switcher with live connected dots, per-guild Overview/Members/Leaderboard, Tools: Dyes, Global settings, Admin and Users, a Bot health card, user chip with theme toggle and logout) plus `<main>` rendering the page via `<Outlet/>`. The switcher remembers the last guild in `localStorage.last_guild` so tool pages keep your place. Below 860px the sidebar becomes a slide-in drawer opened from a top bar, closed by its X button, the dimmed backdrop, Escape or picking a link.
 
 ### `frontend/src/components/AreaChart.tsx` (+ `ActivityChart.tsx`, `LevelTrendChart.tsx`)
 - `AreaChart` is the shared SVG area chart (smooth line, gridlines, hover tooltip, draw-in animation). Null slots are gaps, not zeros. `yMode` is `'zero'` for counts or `'fit'` to zoom to the data range. `ActivityChart` (members online: hourly for 24h, or daily peaks for 30d/90d/all, `api.guildActivity()`) and `LevelTrendChart` (guild average Skyblock level per day, 30d/90d/all, `api.levelTrend()`) just build slots (day slots come from `lib/days.ts`) and pick a mode.
@@ -487,7 +486,7 @@ There is no log-streaming page — `Logs.tsx`, its `/ws/logs` backend endpoint, 
 |---------|-----|
 | `mineflayer` | Minecraft bot client — connects to Hypixel, sends/receives chat |
 | `skyhelper-networth` | Calculates player net worth (and the per-category breakdown `.sacks` uses) from profile data; called via the `javascript` bridge |
-| `patch-package` | Applies `bot/patches/*.patch` to `node_modules` on every `npm install`/`npm ci` (postinstall) |
+| `patch-package` | Applies any `bot/patches/*.patch` to `node_modules` on `npm install`/`npm ci` (postinstall); none at the moment |
 
 ### Frontend (`frontend/package.json`)
 | Package | Why |
@@ -818,7 +817,7 @@ See `example.env` for the full list. Critical ones:
 | `BRIDGE_CHANNEL_ID` / `OFFICER_CHANNEL_ID` | `GuildBridge.on_message` channel filter (BK) |
 | `BK_STAFF_ROLE_ID` / `BU_STAFF_ROLE_ID` | Slash command permission checks |
 | `EXEC_ROLE_ID` | `/admin` and `/bk-exec`/`/bu-exec` permission checks |
-| `MINECRAFT_VERSION` | Default protocol version for the bots (default `1.8.9`), used until a version is picked per bot on the Config page. `26.1` is needed for SkyBlock; bots fall back to `1.8.9` automatically if it keeps disconnecting |
+| `MINECRAFT_VERSION` | Default protocol version for the bots (default `1.8.9`), used until a version is picked per bot on the Config page. `26.4.1` is the SkyBlock-capable version (Hypixel needs 26.1+); bots fall back to `1.8.9` automatically if it keeps disconnecting |
 | `BOT_IPC_PORT` | Port the bot process's internal IPC API listens on (default 8081), bound to `127.0.0.1` only |
 | `BOT_IPC_URL` | Base URL the web process uses to reach the bot's IPC API (default `http://localhost:8081`) |
 | `BOT_IPC_SECRET` | Shared secret sent as `X-IPC-Secret`; required by `bot_ipc.py` if set |

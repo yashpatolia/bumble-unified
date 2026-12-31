@@ -24,6 +24,8 @@ SERVER = os.getenv("MINECRAFT_SERVER_IP") or "mc.hypixel.net"
 # on their own if they keep disconnecting (see cogs/bridge/connections.py).
 FALLBACK_VERSION = "1.8.9"
 VERSION = os.getenv("MINECRAFT_VERSION") or FALLBACK_VERSION
+if VERSION == "26.1":  # no longer supported: an .env that still asks for it gets its successor
+    VERSION = "26.4.1"
 
 # Webhook URLs (Shared)
 BRIDGE_CHANNEL = os.getenv("BRIDGE_CHANNEL")

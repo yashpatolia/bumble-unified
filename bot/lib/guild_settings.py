@@ -32,9 +32,9 @@ _ACTIVITY_ORDER = ["red", "yellow", "green", "blue", "white"]
 
 _MAX_LEVEL = 10000
 
-# Versions offered on the panel: 26.1 can join SkyBlock; 1.8.9 is the
+# Versions offered on the panel: 26.4.1 can join SkyBlock; 1.8.9 is the
 # long-stable fallback (config.FALLBACK_VERSION).
-MINECRAFT_VERSIONS = ("26.1", "1.8.9")
+MINECRAFT_VERSIONS = ("26.4.1", "1.8.9")
 _cache: dict = {}
 
 

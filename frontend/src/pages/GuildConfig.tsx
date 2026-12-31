@@ -378,7 +378,7 @@ export default function GuildConfig() {
                   </select>
                 </div>
                 <div className="card-sub">
-                  26.1 can join SkyBlock. 1.8.9 is the long-stable fallback the bot also drops to on its own if 26.1 keeps disconnecting.
+                  26.4.1 can join SkyBlock. 1.8.9 is the long-stable fallback the bot also drops to on its own if 26.4.1 keeps disconnecting.
                   Takes effect the next time the bot restarts (Overview, Restart). Default from the server's .env: {data.minecraft_version_default}.
                 </div>
               </div>

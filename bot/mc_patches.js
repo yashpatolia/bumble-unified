@@ -1,7 +1,6 @@
 // Runtime fixes applied to every Mineflayer bot right after createBot() (see main.py). Both
 // only matter on 1.20.2+ (where Hypixel re-enters the configuration phase on every server
-// switch) and are inert on 1.8.9. Mineflayer's movement packets are fixed separately, in
-// patches/mineflayer+<version>.patch (applied by patch-package on npm install).
+// switch) and are inert on 1.8.9. Movement packets come from the Mineflayer build pinned in package.json.
 
 // Mineflayer's resource pack plugin answers with a uuid-1345 object instead of a UUID
 // string, which minecraft-protocol serializes as all zeros. Hypixel's SkyBlock servers

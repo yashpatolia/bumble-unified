@@ -31,7 +31,12 @@ async def bridge_commands(client, message: str, username: str, guild_rank: str,
             return
 
         try:
-            result = await handler(username, parts, client)
+            if handler is _warpout:  # posts progress (queue place, invite) while it runs
+                def notify(text):
+                    _send_reply(client, state, webhook, username, text, text, username)
+                result = await _warpout(username, parts, client, notify)
+            else:
+                result = await handler(username, parts, client)
         except PlayerNotFoundError as e:
             target = str(e) or username
             result = (username, f"Couldn't find a Minecraft account named '{target}'", username)
@@ -338,6 +343,12 @@ async def _garden(username: str, parts: list, client):
     )
 
 
+async def _warpout(username: str, parts: list, client, notify):
+    from utils.warpout import warpout
+    ign = parts[1] if len(parts) > 1 else username
+    return username, await warpout(client, ign, notify), username
+
+
 COMMANDS = {
     ".help": _help, ".commands": _help,
     ".rank": _rank,
@@ -358,10 +369,11 @@ COMMANDS = {
     ".chim": _chim,
     ".petscore": _petscore, ".pets": _petscore, ".ps": _petscore,
     ".ga": _garden,
+    ".warpout": _warpout,
 }
 
 _LISTED = ("rank", "lvl", "hlvl", "nw", "sacks", "cata", "rtc", "rtca", "rtcaf", "slayer",
-           "sxp", "pb", "kuudra", "mp", "bank", "chim", "ps", "ga")
+           "sxp", "pb", "kuudra", "mp", "bank", "chim", "ps", "ga", "warpout")
 
 # One line each, shown by ".help <name>". <> is required, [] is optional.
 _USAGE = {
@@ -384,4 +396,5 @@ _USAGE = {
     _chim: "chim <magic find> - Chimera drop chance",
     _petscore: "ps [ign] - pet score",
     _garden: "ga [ign] - garden pests and visitors",
+    _warpout: "warpout [ign] - party warp a player out to the bot",
 }
