@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from config import GUILD_CONFIGS
 from lib import guild_settings
 from lib.censor import censor
+from lib.owner import is_owner_ign
 from lib.levels import catacombs_level
 from db import manager
 from web.auth import is_guest, require_auth
@@ -26,7 +27,8 @@ async def get_guild_overview(key: str, _=Depends(require_auth)):
     overview = await ipc_get(f"/guild/{key}/overview")
     if overview is not None:
         # Chat is censored here, in the panel process, so no viewer ever receives the raw text.
-        overview["recent_chat"] = [{**m, "message": censor(m.get("message", ""))} for m in overview.get("recent_chat", [])]
+        overview["recent_chat"] = [m if is_owner_ign(m.get("player", "")) else {**m, "message": censor(m.get("message", ""))}
+                                   for m in overview.get("recent_chat", [])]
         return overview
     config = GUILD_CONFIGS[key]
     return {

@@ -7,7 +7,7 @@ import emoji
 from asyncio import run_coroutine_threadsafe
 from discord.ext import commands
 from javascript import On
-from config import GuildConfig
+from config import PANEL_ADMIN_DISCORD_ID, GuildConfig
 from db import manager
 from lib import relay_to_other_guilds
 from lib.automute import auto_mute
@@ -18,6 +18,7 @@ from lib.chat_text import one_line
 from lib.filter_log import record_filtered
 from lib.mentions import allowed_mentions_for, resolve_mentions
 from lib.offload import offload
+from lib.owner import is_owner_ign
 from lib.presence import presence
 from utils.command_handler import bridge_commands
 from utils.roll_dye import roll_dye
@@ -107,13 +108,14 @@ class GuildBridge(commands.Cog):
                 # Relay to all other guild bots, unless the chat filter blocks it (Discord already has
                 # it). Checked before "@" is stripped, so look-alikes such as a@s are still seen.
                 raw_message = match.group("message")
-                filtered = is_filtered(raw_message)
+                exempt = is_owner_ign(sender)
+                filtered = not exempt and is_filtered(raw_message)
                 if not filtered:
                     relay_state = "/oc" if chat_type == "Officer" else "/gc"
                     relay_to_other_guilds(self.client, config, f"{relay_state} [{config.short_name}] {sender}: {msg_text}")
 
                 # Officer chat is exempt: staff quote offending words there when reporting them.
-                automuted = chat_type == "Guild" and is_automute(raw_message)
+                automuted = not exempt and chat_type == "Guild" and is_automute(raw_message)
                 if automuted:
                     run_coroutine_threadsafe(auto_mute(self.client, config.key, sender, raw_message), self._loop)
                 elif filtered:  # auto_mute() logs the ones it handles
@@ -181,13 +183,14 @@ class GuildBridge(commands.Cog):
             actor=ign, source="discord")
 
         # Send to all guild bots, unless the chat filter blocks it (it stays in Discord)
-        filtered = is_filtered(command_check)
+        exempt = message.author.id == PANEL_ADMIN_DISCORD_ID
+        filtered = not exempt and is_filtered(command_check)
         if not filtered:
             for state in self.client.guilds_state.values():
                 if state.bot:
                     state.bot.chat(f"/{chat_state} {content}")
 
-        automuted = chat_state == "gc" and is_automute(command_check)
+        automuted = not exempt and chat_state == "gc" and is_automute(command_check)
         if automuted:
             guild_key = manager.get_guild_key_for_ign(resolved_ign) if resolved_ign else None
             asyncio.create_task(auto_mute(self.client, guild_key, ign, command_check, source="discord"))
