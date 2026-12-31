@@ -17,14 +17,21 @@ function fixResourcePackUuid (bot) {
   }
 }
 
+// bot.chat comes from a plugin Mineflayer loads on 'inject_allowed', which fires on a 0ms
+// timer after createBot(). We are called from Python in a separate bridge call, so it has
+// usually fired already: wrap right away then, and only wait when it has not. Waiting
+// unconditionally meant neither chat wrapper was ever installed.
+function whenChatReady (bot, wrap) {
+  if (typeof bot.chat === 'function') wrap()
+  else bot.once('inject_allowed', wrap) // Mineflayer's own listener was registered first
+}
+
 // A chat packet sent while the connection is in the configuration phase (mid server switch)
 // makes Hypixel close the socket. Hold anything sent then and flush it once back in play.
 function queueChatDuringConfiguration (bot) {
   const queue = []
   let chat
-  // bot.chat comes from a plugin Mineflayer loads on 'inject_allowed', just after
-  // createBot() returns; its own listener is registered first, so ours runs after it.
-  bot.once('inject_allowed', () => {
+  whenChatReady(bot, () => {
     chat = bot.chat.bind(bot)
     bot.chat = (message) => {
       if (bot._client.state === 'play') return chat(message)
@@ -37,7 +44,10 @@ function queueChatDuringConfiguration (bot) {
     // half second so a backlog doesn't trip Hypixel's command spam limit.
     const flush = () => {
       if (queue.length === 0 || bot._client.state !== 'play') return
-      chat(queue.shift())
+      const message = queue.shift()
+      // The toggle may have been turned off since this message was held.
+      if (bot.chatDisabled && isChatMessage(message)) return flush()
+      chat(message)
       setTimeout(flush, 500)
     }
     setTimeout(flush, 1000)
@@ -49,12 +59,16 @@ function queueChatDuringConfiguration (bot) {
 // /g mute and so on) still work while muted, so they are let through.
 const CHAT_MESSAGE = /^\/(gc|oc|ac|pc|cc|msg|message|tell|w|whisper|r|reply|say|me|shout|gchat|ochat|achat|pchat|(g|guild)\s+(chat|officerchat|oc))(\s|$)/i
 
+function isChatMessage (message) {
+  const text = String(message)
+  return !text.startsWith('/') || CHAT_MESSAGE.test(text)
+}
+
 function dropChatWhenDisabled (bot) {
-  bot.once('inject_allowed', () => {
+  whenChatReady(bot, () => {
     const chat = bot.chat.bind(bot)
     bot.chat = (message) => {
-      const text = String(message)
-      if (bot.chatDisabled && (!text.startsWith('/') || CHAT_MESSAGE.test(text))) return
+      if (bot.chatDisabled && isChatMessage(message)) return
       return chat(message)
     }
   })
