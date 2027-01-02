@@ -2,9 +2,10 @@
 
 Every warpout runs on one guild's bot (_GUILD, with the queue size and invite timeout below).
 If that bot is not in SkyBlock it goes there first, then invites, warps and disbands, and stays
-where it is. SkyBlock needs 26.1+, so on the 1.8.9 fallback the command refuses. Requests run
-one at a time in arrival order; anyone who has to wait is told their place in the queue
-straight away."""
+where it is. Hypixel moves an idle bot to Limbo, where /skyblock does nothing, so from there it
+goes to the lobby first. SkyBlock needs 26.1+, so on the 1.8.9 fallback the command refuses.
+Requests run one at a time in arrival order; anyone who has to wait is told their place in the
+queue straight away."""
 import asyncio
 import json
 import logging
@@ -22,6 +23,7 @@ _REPLY_TIMEOUT = 5     # how long to wait for Hypixel to answer a command
 _WARP_TIMEOUT = 10
 _JOIN_TIMEOUT = 6      # /skyblock usually lands in ~3s
 _JOIN_ATTEMPTS = 3     # Hypixel silently ignores a /skyblock sent just after a server switch
+_LOBBY_SETTLE = 3      # wait after /lobby for the same reason
 _REJOIN_COOLDOWN = 60  # after "You tried to rejoin too fast" / "kicked while joining"
 _DISBAND_ATTEMPTS = 3
 _SETTLE_AFTER_WARP = 2 # Hypixel ignored a /p disband sent straight after /p warp
@@ -94,15 +96,15 @@ async def _command(state, command: str) -> None:
     state.last_warpout_command = time.monotonic()
 
 
-async def _gametype(state) -> Optional[str]:
-    """Asks /locraw where the bot is; None if Hypixel didn't answer."""
+async def _location(state) -> dict:
+    """Asks /locraw where the bot is; {} if Hypixel didn't answer."""
     reply = asyncio.ensure_future(wait_for_chat(state, lambda m: m.startswith('{"server"'), _REPLY_TIMEOUT))
     await _command(state, "/locraw")
     line = await reply
     try:
-        return json.loads(line).get("gametype") if line else None
+        return json.loads(line) if line else {}
     except ValueError:
-        return None
+        return {}
 
 
 def _status(notify: Callable[[str], None], text: str) -> None:
@@ -113,11 +115,16 @@ def _status(notify: Callable[[str], None], text: str) -> None:
 
 async def _enter_skyblock(state, ign: str, notify: Callable[[str], None]) -> Optional[str]:
     """Gets the bot into SkyBlock if it isn't already. Returns an error to reply with, or None."""
-    if await _gametype(state) == "SKYBLOCK":
+    location = await _location(state)
+    if location.get("gametype") == "SKYBLOCK":
         return None
     _status(notify, f"Taking the bot to SkyBlock for {ign}'s warpout...")
     refused_once = False
     for attempt in range(_JOIN_ATTEMPTS):
+        # A retry goes through the lobby too, in case the bot is in Limbo and /locraw didn't say.
+        if location.get("server") == "limbo" or attempt:
+            await _command(state, "/lobby")
+            await asyncio.sleep(_LOBBY_SETTLE)
         outcome = asyncio.ensure_future(wait_for_chat(
             state,
             lambda m: m == _SKYBLOCK_JOINED or any(phrase in m for phrase in _SKYBLOCK_JOIN_FAILED),
